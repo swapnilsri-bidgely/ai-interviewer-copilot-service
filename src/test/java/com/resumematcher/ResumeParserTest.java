@@ -1,15 +1,18 @@
 package com.resumematcher;
 
-import com.resumematcher.utils.ResumeParser;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+
+import com.resumematcher.utils.ResumeParser;
 
 class ResumeParserTest {
 
-    private final ResumeParser parser = new ResumeParser();
+    private final ResumeParser parser = null; // = new ResumeParser();
 
     private static final String SAMPLE_RESUME =
             "John Doe\n"

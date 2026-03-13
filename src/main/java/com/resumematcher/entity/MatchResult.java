@@ -2,8 +2,8 @@ package com.resumematcher.entity;
 
 import javax.persistence.*;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "match_results", uniqueConstraints = {
@@ -29,12 +29,12 @@ public class MatchResult {
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "match_matching_skills", joinColumns = @JoinColumn(name = "match_id"))
     @Column(name = "skill")
-    private List<String> matchingSkills = new ArrayList<>();
+    private Set<String> matchingSkills = new HashSet<>();
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "match_missing_skills", joinColumns = @JoinColumn(name = "match_id"))
     @Column(name = "skill")
-    private List<String> missingSkills = new ArrayList<>();
+    private Set<String> missingSkills = new HashSet<>();
 
     @Column(name = "experience_match")
     private String experienceMatch;
@@ -70,11 +70,11 @@ public class MatchResult {
     public Integer getMatchScore() { return matchScore; }
     public void setMatchScore(Integer matchScore) { this.matchScore = matchScore; }
 
-    public List<String> getMatchingSkills() { return matchingSkills; }
-    public void setMatchingSkills(List<String> matchingSkills) { this.matchingSkills = matchingSkills; }
+    public Set<String> getMatchingSkills() { return matchingSkills; }
+    public void setMatchingSkills(Set<String> matchingSkills) { this.matchingSkills = matchingSkills; }
 
-    public List<String> getMissingSkills() { return missingSkills; }
-    public void setMissingSkills(List<String> missingSkills) { this.missingSkills = missingSkills; }
+    public Set<String> getMissingSkills() { return missingSkills; }
+    public void setMissingSkills(Set<String> missingSkills) { this.missingSkills = missingSkills; }
 
     public String getExperienceMatch() { return experienceMatch; }
     public void setExperienceMatch(String experienceMatch) { this.experienceMatch = experienceMatch; }

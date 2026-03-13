@@ -1,21 +1,23 @@
 version: '3.8'
 
 services:
-  # ── PostgreSQL with pgvector extension ──────────────────────────────
-  postgres:
-    image: pgvector/pgvector:pg15
+  # ── MySQL 8 ─────────────────────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
     container_name: resume-matcher-db
     environment:
-      POSTGRES_DB: resume_matcher
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      MYSQL_DATABASE: resume_matcher
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: apppassword
     ports:
-      - "5432:5432"
+      - "3306:3306"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - mysqldata:/var/lib/mysql
       - ./init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -25,14 +27,14 @@ services:
     build: .
     container_name: resume-matcher-app
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/resume_matcher
-      DB_USERNAME: postgres
-      DB_PASSWORD: postgres
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/resume_matcher?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+      DB_USERNAME: root
+      DB_PASSWORD: root
       OPENAI_API_KEY: ${OPENAI_API_KEY}
     ports:
       - "8080:8080"
     depends_on:
-      postgres:
+      mysql:
         condition: service_healthy
 
   # ── Prometheus (optional) ───────────────────────────────────────────
@@ -45,4 +47,4 @@ services:
       - "9090:9090"
 
 volumes:
-  pgdata:
+  mysqldata:

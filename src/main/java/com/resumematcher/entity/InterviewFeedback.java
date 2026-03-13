@@ -2,8 +2,8 @@ package com.resumematcher.entity;
 
 import javax.persistence.*;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "interview_feedback")
@@ -30,7 +30,7 @@ public class InterviewFeedback {
     private Integer roundNumber;
 
     @Column(name = "round_type")
-    private String roundType; // TECHNICAL, BEHAVIORAL, SYSTEM_DESIGN, HR, CULTURAL_FIT, etc.
+    private String roundType;
 
     @Column(name = "interviewer_name")
     private String interviewerName;
@@ -43,29 +43,29 @@ public class InterviewFeedback {
     // ── LLM-generated candidate evaluation ─────────────────────────────
 
     @Column(name = "candidate_score")
-    private Integer candidateScore; // 0-100
+    private Integer candidateScore;
 
     @Column(name = "candidate_recommendation")
-    private String candidateRecommendation; // Strong Hire, Hire, No Hire, Strong No Hire
+    private String candidateRecommendation;
 
     @Column(name = "technical_depth")
-    private String technicalDepth; // Excellent, Good, Fair, Poor
+    private String technicalDepth;
 
     @Column(name = "communication_score")
-    private Integer communicationScore; // 0-10
+    private Integer communicationScore;
 
     @Column(name = "problem_solving_score")
-    private Integer problemSolvingScore; // 0-10
+    private Integer problemSolvingScore;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "feedback_strengths", joinColumns = @JoinColumn(name = "feedback_id"))
     @Column(name = "strength")
-    private List<String> candidateStrengths = new ArrayList<>();
+    private Set<String> candidateStrengths = new HashSet<>();
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "feedback_weaknesses", joinColumns = @JoinColumn(name = "feedback_id"))
     @Column(name = "weakness")
-    private List<String> candidateWeaknesses = new ArrayList<>();
+    private Set<String> candidateWeaknesses = new HashSet<>();
 
     @Column(name = "candidate_summary", columnDefinition = "TEXT")
     private String candidateSummary;
@@ -73,29 +73,29 @@ public class InterviewFeedback {
     // ── LLM-generated interviewer evaluation ───────────────────────────
 
     @Column(name = "interviewer_score")
-    private Integer interviewerScore; // 0-100
+    private Integer interviewerScore;
 
     @Column(name = "interviewer_rating")
-    private String interviewerRating; // Excellent, Good, Average, Below Average, Poor
+    private String interviewerRating;
 
     @Column(name = "question_quality_score")
-    private Integer questionQualityScore; // 0-10
+    private Integer questionQualityScore;
 
     @Column(name = "question_relevance_score")
-    private Integer questionRelevanceScore; // 0-10
+    private Integer questionRelevanceScore;
 
     @Column(name = "bias_detection")
-    private String biasDetection; // None Detected, Minor Concerns, Significant Concerns
+    private String biasDetection;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "feedback_interviewer_strengths", joinColumns = @JoinColumn(name = "feedback_id"))
     @Column(name = "strength")
-    private List<String> interviewerStrengths = new ArrayList<>();
+    private Set<String> interviewerStrengths = new HashSet<>();
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "feedback_interviewer_improvements", joinColumns = @JoinColumn(name = "feedback_id"))
     @Column(name = "improvement")
-    private List<String> interviewerImprovements = new ArrayList<>();
+    private Set<String> interviewerImprovements = new HashSet<>();
 
     @Column(name = "interviewer_summary", columnDefinition = "TEXT")
     private String interviewerSummary;
@@ -151,11 +151,11 @@ public class InterviewFeedback {
     public Integer getProblemSolvingScore() { return problemSolvingScore; }
     public void setProblemSolvingScore(Integer problemSolvingScore) { this.problemSolvingScore = problemSolvingScore; }
 
-    public List<String> getCandidateStrengths() { return candidateStrengths; }
-    public void setCandidateStrengths(List<String> candidateStrengths) { this.candidateStrengths = candidateStrengths; }
+    public Set<String> getCandidateStrengths() { return candidateStrengths; }
+    public void setCandidateStrengths(Set<String> candidateStrengths) { this.candidateStrengths = candidateStrengths; }
 
-    public List<String> getCandidateWeaknesses() { return candidateWeaknesses; }
-    public void setCandidateWeaknesses(List<String> candidateWeaknesses) { this.candidateWeaknesses = candidateWeaknesses; }
+    public Set<String> getCandidateWeaknesses() { return candidateWeaknesses; }
+    public void setCandidateWeaknesses(Set<String> candidateWeaknesses) { this.candidateWeaknesses = candidateWeaknesses; }
 
     public String getCandidateSummary() { return candidateSummary; }
     public void setCandidateSummary(String candidateSummary) { this.candidateSummary = candidateSummary; }
@@ -175,11 +175,11 @@ public class InterviewFeedback {
     public String getBiasDetection() { return biasDetection; }
     public void setBiasDetection(String biasDetection) { this.biasDetection = biasDetection; }
 
-    public List<String> getInterviewerStrengths() { return interviewerStrengths; }
-    public void setInterviewerStrengths(List<String> interviewerStrengths) { this.interviewerStrengths = interviewerStrengths; }
+    public Set<String> getInterviewerStrengths() { return interviewerStrengths; }
+    public void setInterviewerStrengths(Set<String> interviewerStrengths) { this.interviewerStrengths = interviewerStrengths; }
 
-    public List<String> getInterviewerImprovements() { return interviewerImprovements; }
-    public void setInterviewerImprovements(List<String> interviewerImprovements) { this.interviewerImprovements = interviewerImprovements; }
+    public Set<String> getInterviewerImprovements() { return interviewerImprovements; }
+    public void setInterviewerImprovements(Set<String> interviewerImprovements) { this.interviewerImprovements = interviewerImprovements; }
 
     public String getInterviewerSummary() { return interviewerSummary; }
     public void setInterviewerSummary(String interviewerSummary) { this.interviewerSummary = interviewerSummary; }

@@ -1,10 +1,20 @@
--- Enable pgvector extension (requires pgvector/pgvector Docker image)
-CREATE EXTENSION IF NOT EXISTS vector;
+-- MySQL initialization script
+-- JPA auto-creates tables via ddl-auto=update, but this ensures
+-- the database exists with correct charset and any custom indexes.
 
--- The JPA entities auto-create tables via ddl-auto=update,
--- but if you want native vector columns, use this migration:
+CREATE DATABASE IF NOT EXISTS resume_matcher
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
+
+USE resume_matcher;
+
+-- Grant privileges to app user (if using MYSQL_USER in docker-compose)
+-- GRANT ALL PRIVILEGES ON resume_matcher.* TO 'appuser'@'%';
+-- FLUSH PRIVILEGES;
+
+-- Optional: create full-text indexes for text search (alternative to vector search)
+-- These are created after Hibernate generates tables on first startup.
+-- Run manually after first boot:
 --
--- ALTER TABLE jobs ADD COLUMN IF NOT EXISTS description_vector vector(1536);
--- ALTER TABLE candidates ADD COLUMN IF NOT EXISTS resume_vector vector(1536);
--- CREATE INDEX IF NOT EXISTS idx_jobs_vector ON jobs USING ivfflat (description_vector vector_cosine_ops);
--- CREATE INDEX IF NOT EXISTS idx_candidates_vector ON candidates USING ivfflat (resume_vector vector_cosine_ops);
+-- ALTER TABLE jobs ADD FULLTEXT INDEX idx_jobs_description (description);
+-- ALTER TABLE candidates ADD FULLTEXT INDEX idx_candidates_resume (resume_text);

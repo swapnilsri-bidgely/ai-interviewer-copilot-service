@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -94,8 +95,8 @@ public class MatchingService {
         matchResult.setJob(job);
         matchResult.setCandidate(candidate);
         matchResult.setMatchScore(analysis.getMatchScore());
-        matchResult.setMatchingSkills(analysis.getMatchingSkills());
-        matchResult.setMissingSkills(analysis.getMissingSkills());
+        matchResult.setMatchingSkills(new HashSet<>(analysis.getMatchingSkills()));
+        matchResult.setMissingSkills(new HashSet<>(analysis.getMissingSkills()));
         matchResult.setExperienceMatch(analysis.getExperienceMatch());
         matchResult.setRecommendation(analysis.getRecommendation());
         matchResult.setLlmSummary(analysis.getSummary());

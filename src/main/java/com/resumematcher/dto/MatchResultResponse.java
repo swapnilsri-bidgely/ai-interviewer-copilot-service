@@ -1,7 +1,7 @@
 package com.resumematcher.dto;
 
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.Set;
 
 public class MatchResultResponse {
 
@@ -11,8 +11,8 @@ public class MatchResultResponse {
     private Long jobId;
     private String jobTitle;
     private Integer matchScore;
-    private List<String> matchingSkills;
-    private List<String> missingSkills;
+    private Set<String> matchingSkills;
+    private Set<String> missingSkills;
     private String experienceMatch;
     private String recommendation;
     private String summary;
@@ -37,11 +37,11 @@ public class MatchResultResponse {
     public Integer getMatchScore() { return matchScore; }
     public void setMatchScore(Integer matchScore) { this.matchScore = matchScore; }
 
-    public List<String> getMatchingSkills() { return matchingSkills; }
-    public void setMatchingSkills(List<String> matchingSkills) { this.matchingSkills = matchingSkills; }
+    public Set<String> getMatchingSkills() { return matchingSkills; }
+    public void setMatchingSkills(Set<String> set) { this.matchingSkills = set; }
 
-    public List<String> getMissingSkills() { return missingSkills; }
-    public void setMissingSkills(List<String> missingSkills) { this.missingSkills = missingSkills; }
+    public Set<String> getMissingSkills() { return missingSkills; }
+    public void setMissingSkills(Set<String> missingSkills) { this.missingSkills = missingSkills; }
 
     public String getExperienceMatch() { return experienceMatch; }
     public void setExperienceMatch(String experienceMatch) { this.experienceMatch = experienceMatch; }

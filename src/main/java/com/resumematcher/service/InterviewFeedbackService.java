@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -89,8 +90,8 @@ public class InterviewFeedbackService {
         feedback.setTechnicalDepth(analysis.getTechnicalDepth());
         feedback.setCommunicationScore(analysis.getCommunicationScore());
         feedback.setProblemSolvingScore(analysis.getProblemSolvingScore());
-        feedback.setCandidateStrengths(analysis.getCandidateStrengths());
-        feedback.setCandidateWeaknesses(analysis.getCandidateWeaknesses());
+        feedback.setCandidateStrengths(new HashSet<>(analysis.getCandidateStrengths()));
+        feedback.setCandidateWeaknesses(new HashSet<>(analysis.getCandidateWeaknesses()));
         feedback.setCandidateSummary(analysis.getCandidateSummary());
 
         // Interviewer evaluation
@@ -99,8 +100,8 @@ public class InterviewFeedbackService {
         feedback.setQuestionQualityScore(analysis.getQuestionQualityScore());
         feedback.setQuestionRelevanceScore(analysis.getQuestionRelevanceScore());
         feedback.setBiasDetection(analysis.getBiasDetection());
-        feedback.setInterviewerStrengths(analysis.getInterviewerStrengths());
-        feedback.setInterviewerImprovements(analysis.getInterviewerImprovements());
+        feedback.setInterviewerStrengths(new HashSet<>(analysis.getInterviewerStrengths()));
+        feedback.setInterviewerImprovements(new HashSet<>(analysis.getInterviewerImprovements()));
         feedback.setInterviewerSummary(analysis.getInterviewerSummary());
 
         InterviewFeedback saved = feedbackRepository.save(feedback);
