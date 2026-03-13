@@ -1,0 +1,93 @@
+package com.resumematcher.entity;
+
+import javax.persistence.*;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = "match_results", uniqueConstraints = {
+        @UniqueConstraint(columnNames = {"job_id", "candidate_id"})
+})
+public class MatchResult {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "job_id", nullable = false)
+    private Job job;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "candidate_id", nullable = false)
+    private Candidate candidate;
+
+    @Column(name = "match_score")
+    private Integer matchScore;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "match_matching_skills", joinColumns = @JoinColumn(name = "match_id"))
+    @Column(name = "skill")
+    private List<String> matchingSkills = new ArrayList<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "match_missing_skills", joinColumns = @JoinColumn(name = "match_id"))
+    @Column(name = "skill")
+    private List<String> missingSkills = new ArrayList<>();
+
+    @Column(name = "experience_match")
+    private String experienceMatch;
+
+    @Column
+    private String recommendation;
+
+    @Column(name = "llm_summary", columnDefinition = "TEXT")
+    private String llmSummary;
+
+    @Column(name = "similarity_score")
+    private Double similarityScore;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+    }
+
+    // ── Getters / Setters ──────────────────────────────────────────────
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public Job getJob() { return job; }
+    public void setJob(Job job) { this.job = job; }
+
+    public Candidate getCandidate() { return candidate; }
+    public void setCandidate(Candidate candidate) { this.candidate = candidate; }
+
+    public Integer getMatchScore() { return matchScore; }
+    public void setMatchScore(Integer matchScore) { this.matchScore = matchScore; }
+
+    public List<String> getMatchingSkills() { return matchingSkills; }
+    public void setMatchingSkills(List<String> matchingSkills) { this.matchingSkills = matchingSkills; }
+
+    public List<String> getMissingSkills() { return missingSkills; }
+    public void setMissingSkills(List<String> missingSkills) { this.missingSkills = missingSkills; }
+
+    public String getExperienceMatch() { return experienceMatch; }
+    public void setExperienceMatch(String experienceMatch) { this.experienceMatch = experienceMatch; }
+
+    public String getRecommendation() { return recommendation; }
+    public void setRecommendation(String recommendation) { this.recommendation = recommendation; }
+
+    public String getLlmSummary() { return llmSummary; }
+    public void setLlmSummary(String llmSummary) { this.llmSummary = llmSummary; }
+
+    public Double getSimilarityScore() { return similarityScore; }
+    public void setSimilarityScore(Double similarityScore) { this.similarityScore = similarityScore; }
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+}

@@ -1,0 +1,104 @@
+server:
+  port: 8080
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+spring:
+  application:
+    name: ai-interviewer-copilot-service
+
+  # ── Database ────────────────────────────────────────────────────────
+  datasource:
+    url: jdbc:postgresql://localhost:5432/resume_matcher
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      idle-timeout: 30000
+      connection-timeout: 5000
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  # ── Jackson ─────────────────────────────────────────────────────────
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
+
+# ── OpenAI Configuration ──────────────────────────────────────────────
+openai:
+  api-key: ${OPENAI_API_KEY:}
+  model: gpt-3.5-turbo
+  embedding-model: text-embedding-ada-002
+  max-tokens: 2048
+  temperature: 0.3
+  timeout: 60
+
+# ── Rate Limiting ─────────────────────────────────────────────────────
+rate-limit:
+  requests-per-second: 5
+
+# ── Actuator / Observability ──────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    export:
+      prometheus:
+        enabled: true
+
+# ── Logging ───────────────────────────────────────────────────────────
+logging:
+  level:
+    root: INFO
+    com.resumematcher: DEBUG
+    org.springframework.web: INFO
+    org.hibernate.SQL: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+---
+# ═══════════════════════════════════════════════════════════════════════
+# LOCAL / DEV profile — uses H2 in-memory database
+# Activate with: --spring.profiles.active=local
+# ═══════════════════════════════════════════════════════════════════════
+spring:
+  config:
+    activate:
+      on-profile: local
+
+  datasource:
+    url: jdbc:h2:mem:resume_matcher;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console

@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  # ── PostgreSQL with pgvector extension ──────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg15
+    container_name: resume-matcher-db
+    environment:
+      POSTGRES_DB: resume_matcher
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Application ─────────────────────────────────────────────────────
+  app:
+    build: .
+    container_name: resume-matcher-app
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/resume_matcher
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ── Prometheus (optional) ───────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: resume-matcher-prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+
+volumes:
+  pgdata:

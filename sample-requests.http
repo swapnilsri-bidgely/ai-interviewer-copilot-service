@@ -1,0 +1,177 @@
+### ══════════════════════════════════════════════════════════════════
+### Resume Matcher API — Sample Requests (IntelliJ HTTP Client)
+### ══════════════════════════════════════════════════════════════════
+
+### ── Health ──────────────────────────────────────────────────────
+
+### Ping
+GET http://localhost:8080/api/v1/ping
+
+### Health check
+GET http://localhost:8080/api/v1/health
+
+### Prometheus metrics
+GET http://localhost:8080/actuator/prometheus
+
+### ── Job Management ─────────────────────────────────────────────
+
+### Create a Job
+POST http://localhost:8080/api/v1/jobs
+Content-Type: application/json
+
+{
+  "title": "Senior Java Backend Engineer",
+  "department": "Engineering",
+  "description": "We are looking for a Senior Java Backend Engineer to design and build scalable microservices. The ideal candidate has strong experience with Spring Boot, PostgreSQL, and cloud platforms (AWS/GCP). You will work on our core platform serving millions of requests daily. Experience with Kubernetes, CI/CD pipelines, and event-driven architectures (Kafka) is highly valued.",
+  "requiredSkills": ["Java", "Spring Boot", "PostgreSQL", "AWS", "Kubernetes", "Kafka", "Microservices", "REST API", "Docker"],
+  "experienceRequired": "5+ years",
+  "location": "Remote"
+}
+
+### Create a Job from uploaded file (PDF/DOCX/TXT)
+POST http://localhost:8080/api/v1/jobs/upload
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="job-description.pdf"
+Content-Type: application/pdf
+
+< ./sample-job-description.pdf
+--boundary
+Content-Disposition: form-data; name="title"
+
+Senior Java Backend Engineer
+--boundary
+Content-Disposition: form-data; name="department"
+
+Engineering
+--boundary
+Content-Disposition: form-data; name="experienceRequired"
+
+5+ years
+--boundary
+Content-Disposition: form-data; name="location"
+
+Remote
+--boundary--
+
+### List all jobs
+GET http://localhost:8080/api/v1/jobs
+
+### Get job by ID
+GET http://localhost:8080/api/v1/jobs/1
+
+### Update a job
+PUT http://localhost:8080/api/v1/jobs/1
+Content-Type: application/json
+
+{
+  "title": "Senior Java Backend Engineer (Updated)",
+  "department": "Engineering",
+  "description": "Updated description with additional requirements for GraphQL and gRPC experience.",
+  "requiredSkills": ["Java", "Spring Boot", "PostgreSQL", "AWS", "Kubernetes", "Kafka", "GraphQL", "gRPC"],
+  "experienceRequired": "5+ years",
+  "location": "Remote / Hybrid"
+}
+
+### Delete a job
+DELETE http://localhost:8080/api/v1/jobs/1
+
+### ── Resume Upload & Matching ───────────────────────────────────
+
+### Upload resume (synchronous — waits for LLM analysis)
+POST http://localhost:8080/api/v1/jobs/1/candidates/upload-resume
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="resume.pdf"
+Content-Type: application/pdf
+
+< ./sample-resume.pdf
+--boundary--
+
+### Upload resume (async — returns immediately)
+POST http://localhost:8080/api/v1/jobs/1/candidates/upload-resume-async
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="resume.pdf"
+Content-Type: application/pdf
+
+< ./sample-resume.pdf
+--boundary--
+
+### ── Results & Analysis ─────────────────────────────────────────
+
+### Get all candidates matched to a job
+GET http://localhost:8080/api/v1/jobs/1/candidates
+
+### Get top 5 matches for a job
+GET http://localhost:8080/api/v1/jobs/1/top-matches?limit=5
+
+### Get candidate details
+GET http://localhost:8080/api/v1/candidates/1
+
+### Get analysis results for a candidate
+GET http://localhost:8080/api/v1/candidates/1/analysis
+
+### ── Interview Feedback & Interviewer Rating ─────────────────────
+
+### Submit interview transcript for AI analysis
+POST http://localhost:8080/api/v1/interviews/analyze
+Content-Type: application/json
+
+{
+  "jobId": 1,
+  "candidateId": 1,
+  "roundName": "Technical Round 1",
+  "roundNumber": 1,
+  "roundType": "TECHNICAL",
+  "interviewerName": "Alice Johnson",
+  "transcript": "Interviewer: Welcome! Let's start with your experience with Spring Boot.\n\nCandidate: I've been using Spring Boot for about 5 years. I've built several microservices handling high traffic.\n\nInterviewer: Can you explain how you'd design a rate limiter?\n\nCandidate: I'd use a token bucket algorithm. For distributed systems, I'd store counters in Redis with TTL. We can use Spring AOP to create an annotation-based approach.\n\nInterviewer: Good. What about database optimization? Any experience with PostgreSQL?\n\nCandidate: Yes, I've worked with PostgreSQL extensively. I've optimized queries using EXPLAIN ANALYZE, created proper indexes, and used partitioning for large tables.\n\nInterviewer: Have you worked with Kubernetes?\n\nCandidate: I've deployed services to Kubernetes, written Helm charts, and set up HPA for auto-scaling. I haven't managed a cluster from scratch though.\n\nInterviewer: That's fine. What's your biggest weakness?\n\nCandidate: I sometimes spend too much time optimizing code when good enough would suffice.\n\nInterviewer: Thanks, we'll be in touch."
+}
+
+### Get feedback by ID
+GET http://localhost:8080/api/v1/interviews/1
+
+### Get all feedback for a job
+GET http://localhost:8080/api/v1/interviews/job/1
+
+### Get all feedback for a candidate
+GET http://localhost:8080/api/v1/interviews/candidate/1
+
+### Get interview journey (all rounds for a candidate on a job)
+GET http://localhost:8080/api/v1/interviews/job/1/candidate/1
+
+### Get interviewer performance report
+GET http://localhost:8080/api/v1/interviews/interviewer/Alice%20Johnson/report
+
+### ── cURL equivalents ───────────────────────────────────────────
+
+# Create job (JSON):
+# curl -X POST http://localhost:8080/api/v1/jobs \
+#   -H "Content-Type: application/json" \
+#   -d '{"title":"Senior Java Engineer","department":"Engineering","description":"...","requiredSkills":["Java","Spring Boot"],"experienceRequired":"5+ years","location":"Remote"}'
+
+# Create job from file (PDF/DOCX):
+# curl -X POST http://localhost:8080/api/v1/jobs/upload \
+#   -F "file=@/path/to/job-description.pdf" \
+#   -F "title=Senior Java Backend Engineer" \
+#   -F "department=Engineering" \
+#   -F "experienceRequired=5+ years" \
+#   -F "location=Remote"
+
+# Upload resume:
+# curl -X POST http://localhost:8080/api/v1/jobs/1/candidates/upload-resume \
+#   -F "file=@/path/to/resume.pdf"
+
+# Get top matches:
+# curl http://localhost:8080/api/v1/jobs/1/top-matches?limit=5
+
+# Submit interview transcript:
+# curl -X POST http://localhost:8080/api/v1/interviews/analyze \
+#   -H "Content-Type: application/json" \
+#   -d '{"jobId":1,"candidateId":1,"roundName":"Technical Round 1","roundNumber":1,"roundType":"TECHNICAL","interviewerName":"Alice Johnson","transcript":"Interviewer: Tell me about Spring Boot...\nCandidate: I have 5 years experience..."}'
+
+# Get interviewer performance report:
+# curl http://localhost:8080/api/v1/interviews/interviewer/Alice%20Johnson/report
