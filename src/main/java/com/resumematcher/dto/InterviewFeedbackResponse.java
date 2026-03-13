@@ -2,6 +2,7 @@ package com.resumematcher.dto;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 public class InterviewFeedbackResponse {
 
@@ -23,8 +24,8 @@ public class InterviewFeedbackResponse {
     private String technicalDepth;
     private Integer communicationScore;
     private Integer problemSolvingScore;
-    private List<String> candidateStrengths;
-    private List<String> candidateWeaknesses;
+    private Set<String> candidateStrengths;
+    private Set<String> candidateWeaknesses;
     private String candidateSummary;
 
     // ── Interviewer evaluation ─────────────────────────────────────────
@@ -33,8 +34,8 @@ public class InterviewFeedbackResponse {
     private Integer questionQualityScore;
     private Integer questionRelevanceScore;
     private String biasDetection;
-    private List<String> interviewerStrengths;
-    private List<String> interviewerImprovements;
+    private Set<String> interviewerStrengths;
+    private Set<String> interviewerImprovements;
     private String interviewerSummary;
 
     private LocalDateTime createdAt;
@@ -83,11 +84,11 @@ public class InterviewFeedbackResponse {
     public Integer getProblemSolvingScore() { return problemSolvingScore; }
     public void setProblemSolvingScore(Integer problemSolvingScore) { this.problemSolvingScore = problemSolvingScore; }
 
-    public List<String> getCandidateStrengths() { return candidateStrengths; }
-    public void setCandidateStrengths(List<String> candidateStrengths) { this.candidateStrengths = candidateStrengths; }
+    public Set<String> getCandidateStrengths() { return candidateStrengths; }
+    public void setCandidateStrengths(Set<String> candidateStrengths) { this.candidateStrengths = candidateStrengths; }
 
-    public List<String> getCandidateWeaknesses() { return candidateWeaknesses; }
-    public void setCandidateWeaknesses(List<String> candidateWeaknesses) { this.candidateWeaknesses = candidateWeaknesses; }
+    public Set<String> getCandidateWeaknesses() { return candidateWeaknesses; }
+    public void setCandidateWeaknesses(Set<String> candidateWeaknesses) { this.candidateWeaknesses = candidateWeaknesses; }
 
     public String getCandidateSummary() { return candidateSummary; }
     public void setCandidateSummary(String candidateSummary) { this.candidateSummary = candidateSummary; }
@@ -107,11 +108,11 @@ public class InterviewFeedbackResponse {
     public String getBiasDetection() { return biasDetection; }
     public void setBiasDetection(String biasDetection) { this.biasDetection = biasDetection; }
 
-    public List<String> getInterviewerStrengths() { return interviewerStrengths; }
-    public void setInterviewerStrengths(List<String> interviewerStrengths) { this.interviewerStrengths = interviewerStrengths; }
+    public Set<String> getInterviewerStrengths() { return interviewerStrengths; }
+    public void setInterviewerStrengths(Set<String> interviewerStrengths) { this.interviewerStrengths = interviewerStrengths; }
 
-    public List<String> getInterviewerImprovements() { return interviewerImprovements; }
-    public void setInterviewerImprovements(List<String> interviewerImprovements) { this.interviewerImprovements = interviewerImprovements; }
+    public Set<String> getInterviewerImprovements() { return interviewerImprovements; }
+    public void setInterviewerImprovements(Set<String> interviewerImprovements) { this.interviewerImprovements = interviewerImprovements; }
 
     public String getInterviewerSummary() { return interviewerSummary; }
     public void setInterviewerSummary(String interviewerSummary) { this.interviewerSummary = interviewerSummary; }

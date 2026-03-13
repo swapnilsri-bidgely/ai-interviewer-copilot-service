@@ -9,12 +9,12 @@ spring:
   application:
     name: ai-interviewer-copilot-service
 
-  # ── Database ────────────────────────────────────────────────────────
+  # ── Database (MySQL) ──────────────────────────────────────────────────
   datasource:
-    url: jdbc:postgresql://localhost:5432/resume_matcher
-    username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:postgres}
-    driver-class-name: org.postgresql.Driver
+    url: jdbc:mysql://localhost:3306/resume_matcher?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+    username: root
+    password: Swapnil@1234
+    driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
@@ -28,7 +28,8 @@ spring:
     properties:
       hibernate:
         format_sql: true
-        dialect: org.hibernate.dialect.PostgreSQLDialect
+        dialect: org.hibernate.dialect.MySQL8Dialect
+    open-in-view: false
 
   # ── Jackson ─────────────────────────────────────────────────────────
   jackson:
@@ -38,7 +39,7 @@ spring:
 
 # ── OpenAI Configuration ──────────────────────────────────────────────
 openai:
-  api-key: ${OPENAI_API_KEY:}
+  api-key: ${OPENAI_API_KEY}
   model: gpt-3.5-turbo
   embedding-model: text-embedding-ada-002
   max-tokens: 2048
@@ -86,7 +87,7 @@ spring:
       on-profile: local
 
   datasource:
-    url: jdbc:h2:mem:resume_matcher;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:resume_matcher;DB_CLOSE_DELAY=-1;MODE=MYSQL
     username: sa
     password:
     driver-class-name: org.h2.Driver
