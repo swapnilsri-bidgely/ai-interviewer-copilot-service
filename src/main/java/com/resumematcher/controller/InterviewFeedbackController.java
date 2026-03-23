@@ -12,12 +12,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.resumematcher.security.LoginRequired;
+
 import javax.validation.Valid;
 import java.util.List;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/interviews")
+@LoginRequired
 public class InterviewFeedbackController {
 
     private static final Logger log = LoggerFactory.getLogger(InterviewFeedbackController.class);

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('Top Candidates — AI Recruiter')"></head>
+<body>
+<nav th:replace="fragments/layout :: sidebar"></nav>
+<nav th:replace="fragments/layout :: navbar"></nav>
+
+<main class="main-content">
+    <div class="page-header d-flex justify-content-between align-items-start">
+        <div>
+            <h1><i class="bi bi-trophy-fill text-warning me-2"></i>Top Candidate Ranking</h1>
+            <p id="job-subtitle">Ranked by AI match score</p>
+        </div>
+        <a id="backLink" href="/jobs" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to Job</a>
+    </div>
+
+    <div class="table-container">
+        <div id="ranking-table">
+            <div class="loading-spinner"><div class="spinner-border text-primary"></div> Loading rankings...</div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="fragments/layout :: scripts"></div>
+<script>
+var jobId = getPathParam(1);
+document.getElementById('backLink').href = '/jobs/' + jobId;
+
+(async function loadRankings() {
+    try {
+        var job = await Api.getJob(jobId);
+        document.getElementById('job-subtitle').textContent = job.title + ' — Ranked by AI match score';
+
+        var matches = await Api.getTopMatches(jobId, 20);
+        var el = document.getElementById('ranking-table');
+        if (!matches || matches.length === 0) {
+            showEmpty('ranking-table', 'No candidates matched yet. Upload resumes first.');
+            return;
+        }
+        var html = '<table class="table"><thead><tr><th style="width:60px">Rank</th><th>Candidate</th><th>Match Score</th><th>Key Skills</th><th>Experience Match</th><th>Recommendation</th><th></th></tr></thead><tbody>';
+        matches.forEach(function(c, i) {
+            var rank = i + 1;
+            var rankClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : 'rank-default';
+            html += '<tr>'
+                + '<td><div class="rank-badge ' + rankClass + '">' + rank + '</div></td>'
+                + '<td><strong>' + escapeHtml(c.candidateName || '—') + '</strong></td>'
+                + '<td><div class="d-flex align-items-center gap-2">'
+                + '<div class="progress flex-grow-1" style="height:8px;width:100px"><div class="progress-bar" style="width:' + (c.matchScore || 0) + '%;background:' + (c.matchScore >= 80 ? 'var(--success)' : c.matchScore >= 60 ? 'var(--warning)' : 'var(--danger)') + '"></div></div>'
+                + '<span class="fw-bold">' + (c.matchScore || 0) + '%</span></div></td>'
+                + '<td>' + renderSkillTags((c.matchingSkills ? Array.from(c.matchingSkills) : []).slice(0, 4), 'skill-tag-match') + '</td>'
+                + '<td>' + escapeHtml(c.experienceMatch || '—') + '</td>'
+                + '<td>' + getRecommendationBadge(c.recommendation) + '</td>'
+                + '<td><a href="/candidates/' + c.candidateId + '" class="btn btn-sm btn-outline-primary">View</a></td>'
+                + '</tr>';
+        });
+        html += '</tbody></table>';
+        el.innerHTML = html;
+    } catch (err) {
+        showToast('Failed to load rankings: ' + err.message, 'error');
+    }
+})();
+</script>
+</body>
+</html>

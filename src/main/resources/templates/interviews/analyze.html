@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('Analyze Interview — AI Recruiter')"></head>
+<body>
+
+<nav th:replace="fragments/layout :: sidebar"></nav>
+<nav th:replace="fragments/layout :: navbar"></nav>
+
+<main class="main-content">
+    <div class="page-header">
+        <h1>Analyze Interview Transcript</h1>
+        <p>Upload an interview transcript for AI-powered candidate and interviewer evaluation.</p>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="analysis-section">
+                <h5><i class="bi bi-upload"></i> Submit Transcript</h5>
+                <form id="analyze-form">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Job <span class="text-danger">*</span></label>
+                            <select class="form-select" id="jobId" required>
+                                <option value="">Select a job</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Candidate <span class="text-danger">*</span></label>
+                            <select class="form-select" id="candidateId" required>
+                                <option value="">Select job first</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Round Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="roundName" required placeholder="e.g. Technical Round 1"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Round Number</label>
+                            <input type="number" class="form-control" id="roundNumber" min="1" max="10" placeholder="e.g. 1"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Round Type</label>
+                            <select class="form-select" id="roundType">
+                                <option value="">Select type</option>
+                                <option value="TECHNICAL">Technical</option>
+                                <option value="BEHAVIORAL">Behavioral</option>
+                                <option value="SYSTEM_DESIGN">System Design</option>
+                                <option value="HR">HR</option>
+                                <option value="CULTURAL_FIT">Cultural Fit</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Interviewer</label>
+                            <select class="form-select" id="interviewerName">
+                                <option value="">Select interviewer</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Transcript File <span class="text-danger">*</span></label>
+                            <div class="dropzone" id="dropzone" onclick="document.getElementById('transcriptFile').click()">
+                                <i class="bi bi-file-earmark-text"></i>
+                                <h5 id="dropzone-label">Drop transcript here or click to upload</h5>
+                                <p>Supports PDF, DOCX, DOC, TXT</p>
+                            </div>
+                            <input type="file" id="transcriptFile" accept=".pdf,.docx,.doc,.txt" style="display:none" required/>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary btn-lg w-100" id="submit-btn">
+                            <span class="spinner-border spinner-border-sm d-none me-2" id="submit-spinner"></span>
+                            <i class="bi bi-cpu me-1"></i> Analyze with AI
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Instructions Panel -->
+        <div class="col-lg-4">
+            <div class="analysis-section">
+                <h5><i class="bi bi-info-circle"></i> How it works</h5>
+                <div class="text-muted" style="line-height:1.8">
+                    <div class="mb-3"><strong>1.</strong> Select the job and candidate for this interview round.</div>
+                    <div class="mb-3"><strong>2.</strong> Upload the interview transcript (PDF, DOCX, or TXT).</div>
+                    <div class="mb-3"><strong>3.</strong> Our AI analyzes both the <strong>candidate's performance</strong> and the <strong>interviewer's effectiveness</strong>.</div>
+                    <div class="mb-3"><strong>4.</strong> Get detailed scores, strengths, weaknesses, and recommendations.</div>
+                </div>
+            </div>
+            <div class="analysis-section mt-3">
+                <h5><i class="bi bi-lightning-fill"></i> AI Evaluates</h5>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="skill-tag skill-tag-match">Candidate Score</span>
+                    <span class="skill-tag skill-tag-match">Technical Depth</span>
+                    <span class="skill-tag skill-tag-match">Communication</span>
+                    <span class="skill-tag skill-tag-default">Problem Solving</span>
+                    <span class="skill-tag skill-tag-default">Question Quality</span>
+                    <span class="skill-tag skill-tag-missing">Bias Detection</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Result Section (hidden initially) -->
+    <div id="result-section" class="mt-4" style="display:none">
+        <div class="analysis-section">
+            <h5><i class="bi bi-check-circle-fill text-success"></i> Analysis Complete</h5>
+            <div id="result-content"></div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="fragments/layout :: scripts"></div>
+<script>
+// Load jobs dropdown
+(async function loadJobs() {
+    try {
+        var jobs = await Api.getJobs();
+        var sel = document.getElementById('jobId');
+        jobs.forEach(function(j) {
+            var opt = document.createElement('option');
+            opt.value = j.id;
+            opt.textContent = j.title + (j.department ? ' (' + j.department + ')' : '');
+            sel.appendChild(opt);
+        });
+    } catch (err) { console.error(err); }
+})();
+
+// Load interviewers dropdown
+(async function loadInterviewers() {
+    try {
+        var list = await Api.getInterviewers();
+        var sel = document.getElementById('interviewerName');
+        list.forEach(function(i) {
+            if (i.active) {
+                var opt = document.createElement('option');
+                opt.value = i.name;
+                opt.textContent = i.name + (i.specialization ? ' (' + i.specialization + ')' : '');
+                sel.appendChild(opt);
+            }
+        });
+    } catch (err) { console.error(err); }
+})();
+
+// When job changes, load candidates for that job
+document.getElementById('jobId').addEventListener('change', async function() {
+    var jobId = this.value;
+    var candSel = document.getElementById('candidateId');
+    candSel.innerHTML = '<option value="">Loading...</option>';
+
+    if (!jobId) {
+        candSel.innerHTML = '<option value="">Select job first</option>';
+        return;
+    }
+
+    try {
+        var candidates = await Api.getCandidatesForJob(jobId);
+        candSel.innerHTML = '<option value="">Select a candidate</option>';
+        candidates.forEach(function(c) {
+            var opt = document.createElement('option');
+            opt.value = c.candidateId || c.id;
+            opt.textContent = (c.candidateName || c.name) + ' (' + (c.candidateEmail || c.email || '') + ')';
+            candSel.appendChild(opt);
+        });
+    } catch (err) {
+        candSel.innerHTML = '<option value="">No candidates found</option>';
+    }
+});
+
+// File dropzone
+var dropzone = document.getElementById('dropzone');
+var fileInput = document.getElementById('transcriptFile');
+
+dropzone.addEventListener('dragover', function(e) { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', function() { dropzone.classList.remove('drag-over'); });
+dropzone.addEventListener('drop', function(e) {
+    e.preventDefault();
+    dropzone.classList.remove('drag-over');
+    if (e.dataTransfer.files.length > 0) {
+        fileInput.files = e.dataTransfer.files;
+        document.getElementById('dropzone-label').textContent = e.dataTransfer.files[0].name;
+    }
+});
+fileInput.addEventListener('change', function() {
+    if (fileInput.files.length > 0) {
+        document.getElementById('dropzone-label').textContent = fileInput.files[0].name;
+    }
+});
+
+// Submit form
+document.getElementById('analyze-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    var btn = document.getElementById('submit-btn');
+    var spinner = document.getElementById('submit-spinner');
+    btn.disabled = true;
+    spinner.classList.remove('d-none');
+
+    try {
+        var fd = new FormData();
+        fd.append('transcriptFile', fileInput.files[0]);
+        fd.append('jobId', document.getElementById('jobId').value);
+        fd.append('candidateId', document.getElementById('candidateId').value);
+        fd.append('roundName', document.getElementById('roundName').value.trim());
+
+        var roundNumber = document.getElementById('roundNumber').value;
+        if (roundNumber) fd.append('roundNumber', roundNumber);
+
+        var roundType = document.getElementById('roundType').value;
+        if (roundType) fd.append('roundType', roundType);
+
+        var interviewerName = document.getElementById('interviewerName').value;
+        if (interviewerName) fd.append('interviewerName', interviewerName);
+
+        var result = await Api.analyzeInterview(fd);
+        showToast('Interview analyzed successfully!', 'success');
+
+        // Show result
+        var resultEl = document.getElementById('result-section');
+        resultEl.style.display = 'block';
+
+        var rhtml = '<div class="row g-3">'
+            + '<div class="col-md-6"><div class="p-3 rounded" style="background:var(--success-light)">'
+            + '<h6 class="text-success mb-2"><i class="bi bi-person-check me-1"></i>Candidate Score</h6>'
+            + '<div class="fw-bold" style="font-size:2rem">' + (result.candidateScore || '—') + '<span class="text-muted" style="font-size:1rem">/100</span></div>'
+            + '<div class="mt-1">' + getRecommendationBadge(result.candidateRecommendation) + '</div>'
+            + '</div></div>'
+            + '<div class="col-md-6"><div class="p-3 rounded" style="background:var(--primary-light)">'
+            + '<h6 style="color:var(--primary)" class="mb-2"><i class="bi bi-person-badge me-1"></i>Interviewer Score</h6>'
+            + '<div class="fw-bold" style="font-size:2rem">' + (result.interviewerScore || '—') + '<span class="text-muted" style="font-size:1rem">/100</span></div>'
+            + '<div class="mt-1"><span class="badge bg-primary bg-opacity-10 text-primary">' + escapeHtml(result.interviewerRating || '—') + '</span></div>'
+            + '</div></div>'
+            + '</div>'
+            + '<div class="mt-3"><a href="/interviews/' + result.id + '" class="btn btn-primary"><i class="bi bi-eye me-1"></i>View Full Analysis</a></div>';
+
+        document.getElementById('result-content').innerHTML = rhtml;
+        resultEl.scrollIntoView({ behavior: 'smooth' });
+
+    } catch (err) {
+        showToast('Analysis failed: ' + err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        spinner.classList.add('d-none');
+    }
+});
+</script>
+</body>
+</html>

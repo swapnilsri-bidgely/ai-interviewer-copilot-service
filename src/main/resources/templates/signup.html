@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('Sign Up — AI Recruiter')"></head>
+<body>
+<div class="login-container">
+    <div class="login-card">
+        <div class="login-logo">
+            <i class="bi bi-cpu-fill"></i>
+            <h2>Create Account</h2>
+            <p>Join the HR Team</p>
+        </div>
+
+        <div id="signup-error" class="alert alert-danger d-none"></div>
+
+        <form id="signupForm" onsubmit="handleSignup(event)">
+            <div class="mb-3">
+                <label class="form-label">Full Name</label>
+                <input type="text" class="form-control" id="fullName" placeholder="John Doe" required/>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Email Address</label>
+                <input type="email" class="form-control" id="email" placeholder="hr@company.com" required/>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Password</label>
+                <input type="password" class="form-control" id="password" placeholder="Min 6 characters" minlength="6" required/>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Department <small class="text-muted">(optional)</small></label>
+                <input type="text" class="form-control" id="department" placeholder="e.g. Human Resources"/>
+            </div>
+            <div class="d-grid gap-2 mt-4">
+                <button type="submit" class="btn btn-primary btn-lg" id="signupBtn">
+                    <span class="spinner-border spinner-border-sm d-none" id="signupSpinner"></span>
+                    Create Account
+                </button>
+            </div>
+        </form>
+        <p class="text-center mt-4 mb-0" style="font-size:0.9rem; color:var(--text-muted);">
+            Already have an account? <a href="/login" style="color:var(--primary); font-weight:600;">Sign In</a>
+        </p>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/api.js}"></script>
+<script>
+    if (Api.isLoggedIn()) window.location.href = '/dashboard';
+
+    async function handleSignup(e) {
+        e.preventDefault();
+        var errEl = document.getElementById('signup-error');
+        errEl.classList.add('d-none');
+        document.getElementById('signupSpinner').classList.remove('d-none');
+        document.getElementById('signupBtn').disabled = true;
+        try {
+            var resp = await Api.signup({
+                fullName: document.getElementById('fullName').value,
+                email: document.getElementById('email').value,
+                password: document.getElementById('password').value,
+                department: document.getElementById('department').value || null
+            });
+            Api.setToken(resp.token);
+            Api.setUser({ id: resp.userId, email: resp.email, fullName: resp.fullName, role: resp.role });
+            window.location.href = '/dashboard';
+        } catch (err) {
+            errEl.textContent = err.message || 'Signup failed';
+            errEl.classList.remove('d-none');
+        } finally {
+            document.getElementById('signupSpinner').classList.add('d-none');
+            document.getElementById('signupBtn').disabled = false;
+        }
+    }
+</script>
+</body>
+</html>

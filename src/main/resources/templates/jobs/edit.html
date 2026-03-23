@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('Edit Job — AI Recruiter')"></head>
+<body>
+<nav th:replace="fragments/layout :: sidebar"></nav>
+<nav th:replace="fragments/layout :: navbar"></nav>
+
+<main class="main-content">
+    <div class="page-header">
+        <h1>Edit Job</h1>
+        <p>Update job details and required skills</p>
+    </div>
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-body p-4">
+                    <form id="editJobForm" onsubmit="handleUpdateJob(event)">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Job Title *</label>
+                                <input type="text" class="form-control" id="title" required/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Department</label>
+                                <input type="text" class="form-control" id="department"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Location</label>
+                                <input type="text" class="form-control" id="location"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Experience Required</label>
+                                <input type="text" class="form-control" id="experience"/>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Required Skills</label>
+                                <div class="skills-input-container" id="skillsContainer" onclick="document.getElementById('skillInput').focus()">
+                                    <input type="text" id="skillInput" placeholder="Type skill + Enter"/>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Job Description *</label>
+                                <textarea class="form-control" id="description" rows="10" required></textarea>
+                            </div>
+                        </div>
+                        <div class="mt-4 d-flex gap-2">
+                            <button type="submit" class="btn btn-primary" id="saveBtn">
+                                <span class="spinner-border spinner-border-sm d-none" id="saveSpinner"></span>
+                                <i class="bi bi-check-lg me-1"></i>Update Job
+                            </button>
+                            <a id="cancelLink" href="/jobs" class="btn btn-outline-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="fragments/layout :: scripts"></div>
+<script>
+var jobId = getPathParam(1);
+var skills = [];
+var skillInput = document.getElementById('skillInput');
+
+skillInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addSkill(this.value.trim()); this.value = ''; }
+    if (e.key === 'Backspace' && this.value === '' && skills.length > 0) { skills.pop(); renderSkillChips(); }
+});
+function addSkill(s) { if (s && skills.indexOf(s) === -1) { skills.push(s); renderSkillChips(); } }
+function removeSkill(i) { skills.splice(i, 1); renderSkillChips(); }
+function renderSkillChips() {
+    var c = document.getElementById('skillsContainer');
+    c.querySelectorAll('.skill-chip').forEach(function(el){ el.remove(); });
+    skills.forEach(function(s, i) {
+        var chip = document.createElement('span'); chip.className = 'skill-chip';
+        chip.innerHTML = escapeHtml(s) + ' <span class="remove" onclick="removeSkill(' + i + ')">&times;</span>';
+        c.insertBefore(chip, skillInput);
+    });
+}
+
+(async function loadJob() {
+    try {
+        var job = await Api.getJob(jobId);
+        document.getElementById('title').value = job.title || '';
+        document.getElementById('department').value = job.department || '';
+        document.getElementById('location').value = job.location || '';
+        document.getElementById('experience').value = job.experienceRequired || '';
+        document.getElementById('description').value = job.description || '';
+        document.getElementById('cancelLink').href = '/jobs/' + jobId;
+        skills = job.requiredSkills || [];
+        renderSkillChips();
+    } catch (err) { showToast('Failed to load job', 'error'); }
+})();
+
+async function handleUpdateJob(e) {
+    e.preventDefault();
+    document.getElementById('saveSpinner').classList.remove('d-none');
+    document.getElementById('saveBtn').disabled = true;
+    try {
+        await Api.updateJob(jobId, {
+            title: document.getElementById('title').value,
+            department: document.getElementById('department').value || null,
+            location: document.getElementById('location').value || null,
+            experienceRequired: document.getElementById('experience').value || null,
+            requiredSkills: skills,
+            description: document.getElementById('description').value
+        });
+        showToast('Job updated!');
+        setTimeout(function(){ window.location.href = '/jobs/' + jobId; }, 800);
+    } catch (err) {
+        showToast('Update failed: ' + err.message, 'error');
+    } finally {
+        document.getElementById('saveSpinner').classList.add('d-none');
+        document.getElementById('saveBtn').disabled = false;
+    }
+}
+</script>
+</body>
+</html>

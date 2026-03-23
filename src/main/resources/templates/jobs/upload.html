@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('Upload Resume — AI Recruiter')"></head>
+<body>
+<nav th:replace="fragments/layout :: sidebar"></nav>
+<nav th:replace="fragments/layout :: navbar"></nav>
+
+<main class="main-content">
+    <div class="page-header">
+        <h1>Upload Resume</h1>
+        <p>Upload a candidate resume for AI-powered analysis</p>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Job</label>
+                        <div id="job-label" class="text-muted">Loading...</div>
+                    </div>
+
+                    <div class="dropzone" id="resumeDropzone">
+                        <i class="bi bi-cloud-arrow-up-fill"></i>
+                        <strong>Drag & drop resume here</strong>
+                        <p>Supports PDF, DOCX, DOC, TXT — Max 10MB</p>
+                    </div>
+                    <input type="file" id="resumeFileInput" accept=".pdf,.docx,.doc,.txt" class="d-none"/>
+
+                    <div id="selectedFile" class="mt-3" style="display:none">
+                        <div class="d-flex align-items-center gap-3 p-3 rounded" style="background:var(--primary-light)">
+                            <i class="bi bi-file-earmark-text-fill text-primary" style="font-size:1.5rem"></i>
+                            <div class="flex-grow-1">
+                                <div class="fw-semibold" id="fileName"></div>
+                                <small class="text-muted" id="fileSize"></small>
+                            </div>
+                            <button class="btn btn-sm btn-outline-danger" onclick="clearFile()"><i class="bi bi-x-lg"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="upload-progress" id="uploadProgress">
+                        <div class="progress">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" id="progressBar" style="width:0%"></div>
+                        </div>
+                        <div class="upload-status" id="uploadStatus"></div>
+                    </div>
+
+                    <button class="btn btn-primary w-100 mt-4" id="uploadBtn" onclick="uploadResume()" disabled>
+                        <i class="bi bi-upload me-2"></i>Upload & Analyze
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card" id="resultCard" style="display:none">
+                <div class="card-header"><i class="bi bi-robot me-2"></i>AI Analysis Result</div>
+                <div class="card-body p-4" id="resultBody"></div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="fragments/layout :: scripts"></div>
+<script>
+var jobId = getPathParam(1);
+var resumeFile = null;
+
+// Load job name
+(async function() {
+    try {
+        var job = await Api.getJob(jobId);
+        document.getElementById('job-label').innerHTML = '<span class="badge bg-primary bg-opacity-10 text-primary fs-6">' + escapeHtml(job.title) + '</span>';
+    } catch (e) { document.getElementById('job-label').textContent = 'Job #' + jobId; }
+})();
+
+// Dropzone
+var dz = document.getElementById('resumeDropzone');
+var fi = document.getElementById('resumeFileInput');
+dz.addEventListener('click', function(){ fi.click(); });
+dz.addEventListener('dragover', function(e){ e.preventDefault(); this.classList.add('drag-over'); });
+dz.addEventListener('dragleave', function(){ this.classList.remove('drag-over'); });
+dz.addEventListener('drop', function(e){ e.preventDefault(); this.classList.remove('drag-over'); if (e.dataTransfer.files.length) selectFile(e.dataTransfer.files[0]); });
+fi.addEventListener('change', function(){ if (this.files.length) selectFile(this.files[0]); });
+
+function selectFile(f) {
+    resumeFile = f;
+    document.getElementById('fileName').textContent = f.name;
+    document.getElementById('fileSize').textContent = (f.size / 1024).toFixed(1) + ' KB';
+    document.getElementById('selectedFile').style.display = 'block';
+    document.getElementById('uploadBtn').disabled = false;
+}
+function clearFile() {
+    resumeFile = null;
+    document.getElementById('selectedFile').style.display = 'none';
+    document.getElementById('uploadBtn').disabled = true;
+    fi.value = '';
+}
+
+async function uploadResume() {
+    if (!resumeFile) return;
+    var btn = document.getElementById('uploadBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Analyzing...';
+
+    var prog = document.getElementById('uploadProgress');
+    prog.style.display = 'block';
+    var bar = document.getElementById('progressBar');
+    var status = document.getElementById('uploadStatus');
+
+    // Simulate progress
+    bar.style.width = '30%';
+    status.innerHTML = '<i class="bi bi-cloud-upload text-primary"></i> Uploading resume...';
+
+    try {
+        var fd = new FormData();
+        fd.append('file', resumeFile);
+
+        bar.style.width = '60%';
+        status.innerHTML = '<i class="bi bi-cpu text-warning"></i> AI analyzing candidate...';
+
+        var result = await Api.uploadResume(jobId, fd);
+
+        bar.style.width = '100%';
+        bar.classList.remove('progress-bar-animated');
+        bar.classList.add('bg-success');
+        status.innerHTML = '<i class="bi bi-check-circle-fill text-success"></i> Analysis complete!';
+
+        // Show result
+        var card = document.getElementById('resultCard');
+        card.style.display = 'block';
+        var body = document.getElementById('resultBody');
+        body.innerHTML = '<div class="text-center mb-3"><div class="score-gauge"><canvas id="scoreCanvas"></canvas>'
+            + '<div class="score-gauge-value">' + (result.matchScore || 0) + '%</div></div>'
+            + '<div class="mt-2">' + getRecommendationBadge(result.recommendation) + '</div></div>'
+            + '<hr/><h6>Matching Skills</h6>' + renderSkillTags(result.matchingSkills ? Array.from(result.matchingSkills) : [], 'skill-tag-match')
+            + '<h6 class="mt-3">Missing Skills</h6>' + renderSkillTags(result.missingSkills ? Array.from(result.missingSkills) : [], 'skill-tag-missing')
+            + '<div class="mt-3"><a href="/candidates/' + result.candidateId + '" class="btn btn-primary w-100"><i class="bi bi-eye me-1"></i>View Full Analysis</a></div>';
+
+        createScoreGauge('scoreCanvas', result.matchScore || 0);
+    } catch (err) {
+        bar.classList.add('bg-danger');
+        status.innerHTML = '<i class="bi bi-exclamation-circle-fill text-danger"></i> ' + err.message;
+    } finally {
+        btn.innerHTML = '<i class="bi bi-upload me-2"></i>Upload & Analyze';
+        btn.disabled = false;
+    }
+}
+</script>
+</body>
+</html>

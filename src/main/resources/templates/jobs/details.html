@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('Job Details — AI Recruiter')"></head>
+<body>
+<nav th:replace="fragments/layout :: sidebar"></nav>
+<nav th:replace="fragments/layout :: navbar"></nav>
+
+<main class="main-content">
+    <div class="page-header d-flex justify-content-between align-items-start" id="page-header">
+        <div>
+            <h1 id="job-title">Loading...</h1>
+            <p id="job-meta"></p>
+        </div>
+        <div class="d-flex gap-2" id="header-actions" style="display:none!important">
+            <a id="uploadLink" href="#" class="btn btn-primary"><i class="bi bi-upload me-1"></i>Upload Resume</a>
+            <a id="topMatchesLink" href="#" class="btn btn-outline-primary"><i class="bi bi-trophy me-1"></i>Top Matches</a>
+            <a id="editLink" href="#" class="btn btn-outline-secondary"><i class="bi bi-pencil me-1"></i>Edit</a>
+        </div>
+    </div>
+
+    <!-- Job Info -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="analysis-section">
+                <h5><i class="bi bi-file-text"></i> Job Description</h5>
+                <div id="job-description" class="text-muted">Loading...</div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="analysis-section">
+                <h5><i class="bi bi-info-circle"></i> Details</h5>
+                <table class="table table-borderless mb-0" id="job-info-table">
+                    <tr><td class="text-muted" style="width:40%">Department</td><td id="info-dept">—</td></tr>
+                    <tr><td class="text-muted">Location</td><td id="info-location">—</td></tr>
+                    <tr><td class="text-muted">Experience</td><td id="info-exp">—</td></tr>
+                    <tr><td class="text-muted">Created</td><td id="info-date">—</td></tr>
+                </table>
+            </div>
+            <div class="analysis-section">
+                <h5><i class="bi bi-tags"></i> Required Skills</h5>
+                <div id="job-skills"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Candidates Table -->
+    <div class="table-container">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-people-fill text-primary me-2"></i>Candidates</span>
+            <span class="badge bg-primary bg-opacity-10 text-primary" id="candidate-count"></span>
+        </div>
+        <div id="candidates-table">
+            <div class="loading-spinner"><div class="spinner-border text-primary"></div> Loading candidates...</div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="fragments/layout :: scripts"></div>
+<script>
+var jobId = getPathParam(1); // /jobs/{id}
+
+(async function loadJobDetails() {
+    try {
+        var job = await Api.getJob(jobId);
+        document.getElementById('job-title').textContent = job.title;
+        document.getElementById('job-meta').textContent = (job.department || '') + (job.location ? ' · ' + job.location : '');
+        document.getElementById('job-description').innerHTML = '<pre style="white-space:pre-wrap;font-family:inherit;margin:0">' + escapeHtml(job.description || 'No description') + '</pre>';
+        document.getElementById('info-dept').textContent = job.department || '—';
+        document.getElementById('info-location').textContent = job.location || '—';
+        document.getElementById('info-exp').textContent = job.experienceRequired || '—';
+        document.getElementById('info-date').textContent = formatDate(job.createdAt);
+        document.getElementById('job-skills').innerHTML = renderSkillTags(job.requiredSkills, 'skill-tag-default');
+
+        document.getElementById('uploadLink').href = '/jobs/' + jobId + '/upload';
+        document.getElementById('topMatchesLink').href = '/jobs/' + jobId + '/top-candidates';
+        document.getElementById('editLink').href = '/jobs/' + jobId + '/edit';
+        document.getElementById('header-actions').style.display = 'flex !important';
+        document.getElementById('header-actions').removeAttribute('style');
+
+        // Load candidates
+        var candidates = await Api.getCandidatesForJob(jobId);
+        var el = document.getElementById('candidates-table');
+        document.getElementById('candidate-count').textContent = candidates.length + ' candidates';
+        if (!candidates || candidates.length === 0) {
+            showEmpty('candidates-table', 'No candidates yet. Upload resumes to get started.');
+            return;
+        }
+        var html = '<table class="table"><thead><tr><th>Candidate</th><th>Email</th><th>Match Score</th><th>Matching Skills</th><th>Missing Skills</th><th>Recommendation</th><th>Actions</th></tr></thead><tbody>';
+        candidates.forEach(function(c) {
+            html += '<tr>'
+                + '<td><strong>' + escapeHtml(c.candidateName || '—') + '</strong></td>'
+                + '<td>' + escapeHtml(c.candidateEmail || '—') + '</td>'
+                + '<td><span class="fw-bold" style="color:' + (c.matchScore >= 80 ? 'var(--success)' : c.matchScore >= 60 ? 'var(--warning)' : 'var(--danger)') + '">' + (c.matchScore || 0) + '%</span></td>'
+                + '<td>' + renderSkillTags((c.matchingSkills || []).slice(0, 4), 'skill-tag-match') + '</td>'
+                + '<td>' + renderSkillTags((c.missingSkills || []).slice(0, 3), 'skill-tag-missing') + '</td>'
+                + '<td>' + getRecommendationBadge(c.recommendation) + '</td>'
+                + '<td><a href="/candidates/' + c.candidateId + '" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye me-1"></i>Analysis</a></td>'
+                + '</tr>';
+        });
+        html += '</tbody></table>';
+        el.innerHTML = html;
+    } catch (err) {
+        showToast('Failed to load job: ' + err.message, 'error');
+        document.getElementById('job-title').textContent = 'Job not found';
+    }
+})();
+</script>
+</body>
+</html>
