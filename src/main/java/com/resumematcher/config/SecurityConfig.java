@@ -5,11 +5,18 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -18,12 +25,20 @@ public class SecurityConfig {
             .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             .and()
             .authorizeRequests()
-                // Public endpoints
+                // Static resources and UI pages
+                .antMatchers("/css/**", "/js/**", "/img/**", "/webjars/**").permitAll()
+                .antMatchers("/", "/login", "/signup").permitAll()
+                .antMatchers("/dashboard", "/jobs/**", "/candidates/**", "/interviews/**", "/interviewers/**").permitAll()
+                // Public API endpoints
+                .antMatchers("/api/v1/auth/**").permitAll()
                 .antMatchers("/api/v1/ping", "/api/v1/health").permitAll()
                 .antMatchers("/actuator/**").permitAll()
-                // API endpoints — in production, add JWT filter before these
+                .antMatchers("/h2-console/**").permitAll()
+                // All other API endpoints — JWT enforced via @LoginRequired interceptor
                 .antMatchers("/api/v1/**").permitAll()
                 .anyRequest().authenticated()
+            .and()
+            .headers().frameOptions().sameOrigin()
             .and()
             .httpBasic().disable()
             .formLogin().disable();

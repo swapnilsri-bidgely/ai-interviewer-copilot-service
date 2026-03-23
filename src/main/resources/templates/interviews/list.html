@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('Interviews — AI Recruiter')"></head>
+<body>
+
+<nav th:replace="fragments/layout :: sidebar"></nav>
+<nav th:replace="fragments/layout :: navbar"></nav>
+
+<main class="main-content">
+    <div class="page-header d-flex justify-content-between align-items-center">
+        <div>
+            <h1>Interview Feedback</h1>
+            <p>Browse all AI-analyzed interview feedback across jobs and candidates.</p>
+        </div>
+        <a href="/interviews/analyze" class="btn btn-primary"><i class="bi bi-mic me-1"></i>Analyze Transcript</a>
+    </div>
+
+    <!-- Filters -->
+    <div class="analysis-section mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">Filter by Job</label>
+                <select class="form-select" id="filter-job">
+                    <option value="">All Jobs</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Filter by Interviewer</label>
+                <select class="form-select" id="filter-interviewer">
+                    <option value="">All Interviewers</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <button class="btn btn-outline-primary w-100" onclick="applyFilters()">
+                    <i class="bi bi-funnel me-1"></i>Apply Filters
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <div id="feedback-table">
+            <div class="loading-spinner"><div class="spinner-border text-primary"></div> Loading...</div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="fragments/layout :: scripts"></div>
+<script>
+var allFeedbacks = [];
+
+// Load filters
+(async function loadFilters() {
+    try {
+        var jobs = await Api.getJobs();
+        var jobSel = document.getElementById('filter-job');
+        jobs.forEach(function(j) {
+            var opt = document.createElement('option');
+            opt.value = j.id;
+            opt.textContent = j.title;
+            jobSel.appendChild(opt);
+        });
+    } catch (err) { console.error(err); }
+
+    try {
+        var interviewers = await Api.getInterviewers();
+        var iSel = document.getElementById('filter-interviewer');
+        interviewers.forEach(function(i) {
+            var opt = document.createElement('option');
+            opt.value = i.name;
+            opt.textContent = i.name;
+            iSel.appendChild(opt);
+        });
+    } catch (err) { console.error(err); }
+})();
+
+// Load all feedback — using jobs to collect all
+(async function loadAllFeedback() {
+    try {
+        var jobs = await Api.getJobs();
+        var promises = jobs.map(function(j) { return Api.getInterviewsByJob(j.id); });
+        var results = await Promise.all(promises);
+        allFeedbacks = [];
+        results.forEach(function(list) {
+            if (list && list.length) allFeedbacks = allFeedbacks.concat(list);
+        });
+
+        // Sort by date desc
+        allFeedbacks.sort(function(a, b) {
+            return new Date(b.createdAt) - new Date(a.createdAt);
+        });
+
+        renderTable(allFeedbacks);
+    } catch (err) {
+        showToast('Failed to load interviews: ' + err.message, 'error');
+    }
+})();
+
+function applyFilters() {
+    var jobId = document.getElementById('filter-job').value;
+    var interviewer = document.getElementById('filter-interviewer').value;
+
+    var filtered = allFeedbacks.filter(function(f) {
+        if (jobId && String(f.jobId) !== jobId) return false;
+        if (interviewer && f.interviewerName !== interviewer) return false;
+        return true;
+    });
+    renderTable(filtered);
+}
+
+function renderTable(list) {
+    var el = document.getElementById('feedback-table');
+    if (!list || list.length === 0) {
+        showEmpty('feedback-table', 'No interview feedback found. Analyze a transcript to get started.');
+        return;
+    }
+
+    var html = '<table class="table"><thead><tr>'
+        + '<th>Candidate</th><th>Job</th><th>Round</th><th>Interviewer</th>'
+        + '<th>Candidate Score</th><th>Recommendation</th><th>Interviewer Score</th><th>Date</th><th></th>'
+        + '</tr></thead><tbody>';
+
+    list.forEach(function(f) {
+        var candScoreColor = !f.candidateScore ? 'inherit' : f.candidateScore >= 80 ? 'var(--success)' : f.candidateScore >= 60 ? 'var(--warning)' : 'var(--danger)';
+        var intScoreColor = !f.interviewerScore ? 'inherit' : f.interviewerScore >= 80 ? 'var(--success)' : f.interviewerScore >= 60 ? 'var(--warning)' : 'var(--danger)';
+
+        html += '<tr>'
+            + '<td><strong>' + escapeHtml(f.candidateName || '—') + '</strong></td>'
+            + '<td>' + escapeHtml(f.jobTitle || '—') + '</td>'
+            + '<td>' + escapeHtml(f.roundName || '—') + '<br><small class="text-muted">' + escapeHtml(f.roundType || '') + '</small></td>'
+            + '<td>' + escapeHtml(f.interviewerName || '—') + '</td>'
+            + '<td><span class="fw-bold" style="color:' + candScoreColor + '">' + (f.candidateScore || '—') + '</span></td>'
+            + '<td>' + getRecommendationBadge(f.candidateRecommendation) + '</td>'
+            + '<td><span class="fw-bold" style="color:' + intScoreColor + '">' + (f.interviewerScore || '—') + '</span></td>'
+            + '<td>' + formatDate(f.createdAt) + '</td>'
+            + '<td><a href="/interviews/' + f.id + '" class="btn btn-sm btn-outline-primary">View</a></td>'
+            + '</tr>';
+    });
+
+    html += '</tbody></table>';
+    el.innerHTML = html;
+}
+</script>
+</body>
+</html>

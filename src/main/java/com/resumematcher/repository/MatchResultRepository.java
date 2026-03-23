@@ -20,4 +20,11 @@ public interface MatchResultRepository extends JpaRepository<MatchResult, Long> 
 
     @Query("SELECT m FROM MatchResult m WHERE m.job.id = :jobId ORDER BY m.matchScore DESC")
     List<MatchResult> findTopMatchesByJobId(@Param("jobId") Long jobId);
+
+    List<MatchResult> findAllByOrderByMatchScoreDesc(org.springframework.data.domain.Pageable pageable);
+
+    @Query("SELECT AVG(m.matchScore) FROM MatchResult m")
+    Double getAverageMatchScore();
+
+    List<MatchResult> findAllByOrderByCreatedAtDesc(org.springframework.data.domain.Pageable pageable);
 }

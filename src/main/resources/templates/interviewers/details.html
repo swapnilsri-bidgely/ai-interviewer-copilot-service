@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('Interviewer Details — AI Recruiter')"></head>
+<body>
+
+<nav th:replace="fragments/layout :: sidebar"></nav>
+<nav th:replace="fragments/layout :: navbar"></nav>
+
+<main class="main-content">
+    <div class="page-header d-flex justify-content-between align-items-center">
+        <div>
+            <h1 id="interviewer-name">Interviewer Details</h1>
+            <p id="interviewer-subtitle" class="text-muted">Loading...</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a id="edit-link" href="#" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+            <a href="/interviewers" class="btn btn-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+        </div>
+    </div>
+
+    <!-- Interviewer Info Cards -->
+    <div class="row g-4 mb-4" id="info-section">
+        <div class="col-lg-3 col-md-6">
+            <div class="summary-card">
+                <div class="card-icon icon-jobs"><i class="bi bi-camera-video-fill"></i></div>
+                <div class="card-value" id="stat-total-interviews">—</div>
+                <div class="card-label">Total Interviews</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="summary-card">
+                <div class="card-icon icon-score"><i class="bi bi-star-fill"></i></div>
+                <div class="card-value" id="stat-avg-score">—</div>
+                <div class="card-label">Avg Score</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="summary-card">
+                <div class="card-icon icon-candidates"><i class="bi bi-building"></i></div>
+                <div class="card-value" id="stat-department">—</div>
+                <div class="card-label">Department</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="summary-card">
+                <div class="card-icon icon-new"><i class="bi bi-gear-fill"></i></div>
+                <div class="card-value" id="stat-specialization">—</div>
+                <div class="card-label">Specialization</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Info -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-4">
+            <div class="analysis-section">
+                <h5><i class="bi bi-person-vcard"></i> Profile</h5>
+                <div id="profile-info">
+                    <div class="loading-spinner"><div class="spinner-border text-primary"></div> Loading...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Interviewer Report -->
+        <div class="col-lg-8">
+            <div class="analysis-section">
+                <h5><i class="bi bi-bar-chart-line-fill"></i> Performance Report</h5>
+                <div id="report-section">
+                    <div class="loading-spinner"><div class="spinner-border text-primary"></div> Loading report...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interview History -->
+    <div class="table-container">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-clock-history me-2"></i>Interview History</span>
+        </div>
+        <div id="history-table">
+            <div class="loading-spinner"><div class="spinner-border text-primary"></div> Loading...</div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="fragments/layout :: scripts"></div>
+<script>
+(async function loadDetails() {
+    var id = getPathParam(1);
+    if (!id) return;
+
+    document.getElementById('edit-link').href = '/interviewers/' + id + '/edit';
+
+    try {
+        var i = await Api.getInterviewer(id);
+
+        document.getElementById('interviewer-name').textContent = i.name;
+        document.getElementById('interviewer-subtitle').textContent = (i.designation || '') + (i.department ? ' · ' + i.department : '');
+
+        document.getElementById('stat-total-interviews').textContent = i.totalInterviews || 0;
+        document.getElementById('stat-avg-score').textContent = i.averageScore ? i.averageScore + '/100' : '—';
+        document.getElementById('stat-department').textContent = i.department || '—';
+        document.getElementById('stat-specialization').textContent = i.specialization || '—';
+
+        var phtml = '<div class="mb-3"><strong>Email:</strong> ' + escapeHtml(i.email || '—') + '</div>'
+            + '<div class="mb-3"><strong>Phone:</strong> ' + escapeHtml(i.phone || '—') + '</div>'
+            + '<div class="mb-3"><strong>Status:</strong> ' + (i.active ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-secondary">Inactive</span>') + '</div>'
+            + '<div class="mb-3"><strong>Joined:</strong> ' + formatDate(i.createdAt) + '</div>';
+        document.getElementById('profile-info').innerHTML = phtml;
+
+        // Load performance report
+        loadReport(i.name);
+
+    } catch (err) {
+        showToast('Failed to load interviewer: ' + err.message, 'error');
+    }
+})();
+
+async function loadReport(name) {
+    var reportEl = document.getElementById('report-section');
+    var historyEl = document.getElementById('history-table');
+
+    try {
+        var report = await Api.getInterviewerReport(name);
+
+        if (!report || report.totalInterviews === 0) {
+            reportEl.innerHTML = '<div class="text-muted text-center py-4">No interviews conducted yet. Performance data will appear after interviews.</div>';
+            showEmpty('history-table', 'No interview history');
+            return;
+        }
+
+        var rhtml = '<div class="row g-3 mb-3">'
+            + '<div class="col-6"><div class="p-3 rounded" style="background:var(--primary-light)"><div class="fw-bold" style="font-size:1.5rem;color:var(--primary)">' + (report.averageScore || '—') + '</div><small class="text-muted">Avg Performance Score</small></div></div>'
+            + '<div class="col-6"><div class="p-3 rounded" style="background:var(--success-light)"><div class="fw-bold" style="font-size:1.5rem;color:var(--success)">' + (report.totalInterviews || 0) + '</div><small class="text-muted">Total Interviews</small></div></div>'
+            + '</div>';
+
+        if (report.strengths && report.strengths.length > 0) {
+            rhtml += '<div class="mb-3"><strong class="text-success"><i class="bi bi-check-circle me-1"></i>Strengths</strong><div class="mt-1">' + renderSkillTags(report.strengths, 'skill-tag-match') + '</div></div>';
+        }
+        if (report.improvements && report.improvements.length > 0) {
+            rhtml += '<div class="mb-3"><strong class="text-warning"><i class="bi bi-exclamation-triangle me-1"></i>Areas for Improvement</strong><div class="mt-1">' + renderSkillTags(report.improvements, 'skill-tag-missing') + '</div></div>';
+        }
+        if (report.biasFlags && report.biasFlags.length > 0) {
+            rhtml += '<div class="mb-3"><strong class="text-danger"><i class="bi bi-shield-exclamation me-1"></i>Bias Flags</strong><div class="mt-1">';
+            report.biasFlags.forEach(function(b) { rhtml += '<div class="text-muted small mb-1">• ' + escapeHtml(b) + '</div>'; });
+            rhtml += '</div></div>';
+        }
+
+        reportEl.innerHTML = rhtml;
+
+        // History table
+        if (report.interviews && report.interviews.length > 0) {
+            var hhtml = '<table class="table"><thead><tr><th>Candidate</th><th>Job</th><th>Round</th><th>Candidate Score</th><th>Interviewer Score</th><th>Date</th><th></th></tr></thead><tbody>';
+            report.interviews.forEach(function(f) {
+                hhtml += '<tr>'
+                    + '<td><strong>' + escapeHtml(f.candidateName || '—') + '</strong></td>'
+                    + '<td>' + escapeHtml(f.jobTitle || '—') + '</td>'
+                    + '<td>' + escapeHtml(f.roundName || '—') + '</td>'
+                    + '<td><span class="fw-bold">' + (f.candidateScore || '—') + '</span></td>'
+                    + '<td><span class="fw-bold">' + (f.interviewerScore || '—') + '</span></td>'
+                    + '<td>' + formatDate(f.createdAt) + '</td>'
+                    + '<td><a href="/interviews/' + f.id + '" class="btn btn-sm btn-outline-primary">View</a></td>'
+                    + '</tr>';
+            });
+            hhtml += '</tbody></table>';
+            historyEl.innerHTML = hhtml;
+        } else {
+            showEmpty('history-table', 'No interview history');
+        }
+    } catch (err) {
+        reportEl.innerHTML = '<div class="text-muted text-center py-4">Unable to load report.</div>';
+        showEmpty('history-table', 'No interview history');
+    }
+}
+</script>
+</body>
+</html>

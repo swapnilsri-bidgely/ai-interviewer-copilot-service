@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('Candidate Analysis — AI Recruiter')"></head>
+<body>
+<nav th:replace="fragments/layout :: sidebar"></nav>
+<nav th:replace="fragments/layout :: navbar"></nav>
+
+<main class="main-content">
+    <div class="page-header">
+        <h1 id="candidate-name">Loading...</h1>
+        <p id="candidate-meta"></p>
+    </div>
+
+    <!-- Candidate Info + Score -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-4">
+            <div class="analysis-section text-center">
+                <h5><i class="bi bi-speedometer2"></i> Match Score</h5>
+                <div class="score-gauge">
+                    <canvas id="mainScoreCanvas"></canvas>
+                    <div class="score-gauge-value" id="scoreValue">—</div>
+                </div>
+                <div class="mt-3" id="recommendationBadge"></div>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            <div class="analysis-section">
+                <h5><i class="bi bi-person-vcard"></i> Candidate Summary</h5>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="text-muted mb-1">Name</div>
+                        <div class="fw-semibold" id="info-name">—</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted mb-1">Email</div>
+                        <div class="fw-semibold" id="info-email">—</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted mb-1">Phone</div>
+                        <div class="fw-semibold" id="info-phone">—</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted mb-1">Resume File</div>
+                        <div class="fw-semibold" id="info-file">—</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted mb-1">Experience</div>
+                        <div class="fw-semibold" id="info-experience">—</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted mb-1">Education</div>
+                        <div class="fw-semibold" id="info-education">—</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Skills -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <div class="analysis-section">
+                <h5><i class="bi bi-check-circle-fill" style="color:var(--success)"></i> Matching Skills</h5>
+                <div id="matching-skills"></div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="analysis-section">
+                <h5><i class="bi bi-x-circle-fill" style="color:var(--danger)"></i> Missing Skills</h5>
+                <div id="missing-skills"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Parsed Skills from Resume -->
+    <div class="row g-4 mb-4">
+        <div class="col-12">
+            <div class="analysis-section">
+                <h5><i class="bi bi-tags"></i> All Parsed Skills (from Resume)</h5>
+                <div id="parsed-skills"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Explanation -->
+    <div class="row g-4 mb-4">
+        <div class="col-12">
+            <div class="analysis-section">
+                <h5><i class="bi bi-robot"></i> AI Explanation</h5>
+                <div class="ai-explanation" id="ai-summary">Loading...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- All match analyses for this candidate -->
+    <div class="row g-4">
+        <div class="col-12">
+            <div class="table-container">
+                <div class="card-header">
+                    <i class="bi bi-bar-chart-fill text-primary me-2"></i>All Job Analyses for this Candidate
+                </div>
+                <div id="all-analyses-table">
+                    <div class="loading-spinner"><div class="spinner-border text-primary"></div> Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="fragments/layout :: scripts"></div>
+<script>
+var candidateId = getPathParam(1); // /candidates/{id}
+
+(async function loadAnalysis() {
+    try {
+        // Load candidate info
+        var candidate = await Api.getCandidate(candidateId);
+        document.getElementById('candidate-name').textContent = candidate.name || 'Candidate';
+        document.getElementById('candidate-meta').textContent = (candidate.email || '') + (candidate.phone ? ' · ' + candidate.phone : '');
+        document.getElementById('info-name').textContent = candidate.name || '—';
+        document.getElementById('info-email').textContent = candidate.email || '—';
+        document.getElementById('info-phone').textContent = candidate.phone || '—';
+        document.getElementById('info-file').textContent = candidate.resumeFileName || '—';
+        document.getElementById('info-experience').textContent = candidate.parsedExperience || '—';
+        document.getElementById('info-education').textContent = candidate.parsedEducation || '—';
+        document.getElementById('parsed-skills').innerHTML = renderSkillTags(candidate.parsedSkills, 'skill-tag-default');
+
+        // Load match analyses
+        var analyses = await Api.getCandidateAnalysis(candidateId);
+
+        if (analyses && analyses.length > 0) {
+            var best = analyses[0]; // Highest score first (sorted by API)
+
+            // Score gauge
+            document.getElementById('scoreValue').textContent = (best.matchScore || 0) + '%';
+            createScoreGauge('mainScoreCanvas', best.matchScore || 0);
+            document.getElementById('recommendationBadge').innerHTML = getRecommendationBadge(best.recommendation);
+
+            // Skills
+            document.getElementById('matching-skills').innerHTML = renderSkillTags(best.matchingSkills ? Array.from(best.matchingSkills) : [], 'skill-tag-match');
+            document.getElementById('missing-skills').innerHTML = renderSkillTags(best.missingSkills ? Array.from(best.missingSkills) : [], 'skill-tag-missing');
+
+            // AI summary
+            document.getElementById('ai-summary').textContent = best.summary || 'No AI summary available for this match.';
+
+            // All analyses table
+            var html = '<table class="table"><thead><tr><th>Job</th><th>Score</th><th>Matching Skills</th><th>Missing Skills</th><th>Recommendation</th><th>Date</th></tr></thead><tbody>';
+            analyses.forEach(function(a) {
+                html += '<tr>'
+                    + '<td><a href="/jobs/' + a.jobId + '" class="text-decoration-none fw-semibold">' + escapeHtml(a.jobTitle || '—') + '</a></td>'
+                    + '<td><span class="fw-bold" style="color:' + (a.matchScore >= 80 ? 'var(--success)' : a.matchScore >= 60 ? 'var(--warning)' : 'var(--danger)') + '">' + (a.matchScore || 0) + '%</span></td>'
+                    + '<td>' + renderSkillTags((a.matchingSkills ? Array.from(a.matchingSkills) : []).slice(0, 4), 'skill-tag-match') + '</td>'
+                    + '<td>' + renderSkillTags((a.missingSkills ? Array.from(a.missingSkills) : []).slice(0, 3), 'skill-tag-missing') + '</td>'
+                    + '<td>' + getRecommendationBadge(a.recommendation) + '</td>'
+                    + '<td>' + formatDate(a.createdAt) + '</td>'
+                    + '</tr>';
+            });
+            html += '</tbody></table>';
+            document.getElementById('all-analyses-table').innerHTML = html;
+        } else {
+            document.getElementById('scoreValue').textContent = '—';
+            document.getElementById('ai-summary').textContent = 'No analysis available yet. Upload this candidate\'s resume to a job to trigger AI analysis.';
+            showEmpty('matching-skills', 'No data');
+            showEmpty('missing-skills', 'No data');
+            showEmpty('all-analyses-table', 'No analyses yet');
+        }
+    } catch (err) {
+        showToast('Failed to load candidate: ' + err.message, 'error');
+        document.getElementById('candidate-name').textContent = 'Candidate not found';
+    }
+})();
+</script>
+</body>
+</html>

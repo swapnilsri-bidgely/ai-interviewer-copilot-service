@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('Add Interviewer — AI Recruiter')"></head>
+<body>
+
+<nav th:replace="fragments/layout :: sidebar"></nav>
+<nav th:replace="fragments/layout :: navbar"></nav>
+
+<main class="main-content">
+    <div class="page-header">
+        <h1>Add Interviewer</h1>
+        <p>Register a new interviewer to your panel.</p>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="analysis-section">
+                <form id="interviewer-form">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Full Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="name" required placeholder="e.g. John Smith"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Email</label>
+                            <input type="email" class="form-control" id="email" placeholder="john@company.com"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Phone</label>
+                            <input type="text" class="form-control" id="phone" placeholder="+1 (555) 123-4567"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Department</label>
+                            <select class="form-select" id="department">
+                                <option value="">Select department</option>
+                                <option>Engineering</option>
+                                <option>Product</option>
+                                <option>Design</option>
+                                <option>Data Science</option>
+                                <option>HR</option>
+                                <option>Operations</option>
+                                <option>Marketing</option>
+                                <option>Sales</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Designation</label>
+                            <input type="text" class="form-control" id="designation" placeholder="e.g. Senior Engineer"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Specialization</label>
+                            <select class="form-select" id="specialization">
+                                <option value="">Select specialization</option>
+                                <option>Backend</option>
+                                <option>Frontend</option>
+                                <option>Full Stack</option>
+                                <option>System Design</option>
+                                <option>Data Engineering</option>
+                                <option>Machine Learning</option>
+                                <option>DevOps</option>
+                                <option>HR</option>
+                                <option>Behavioral</option>
+                                <option>Cultural Fit</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary" id="submit-btn">
+                            <span class="spinner-border spinner-border-sm d-none me-1" id="submit-spinner"></span>
+                            Create Interviewer
+                        </button>
+                        <a href="/interviewers" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="fragments/layout :: scripts"></div>
+<script>
+document.getElementById('interviewer-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    var btn = document.getElementById('submit-btn');
+    var spinner = document.getElementById('submit-spinner');
+    btn.disabled = true;
+    spinner.classList.remove('d-none');
+
+    try {
+        var data = {
+            name: document.getElementById('name').value.trim(),
+            email: document.getElementById('email').value.trim() || null,
+            phone: document.getElementById('phone').value.trim() || null,
+            department: document.getElementById('department').value || null,
+            designation: document.getElementById('designation').value.trim() || null,
+            specialization: document.getElementById('specialization').value || null
+        };
+
+        await Api.createInterviewer(data);
+        showToast('Interviewer created successfully!', 'success');
+        setTimeout(function() { window.location.href = '/interviewers'; }, 800);
+    } catch (err) {
+        showToast('Error: ' + err.message, 'error');
+        btn.disabled = false;
+        spinner.classList.add('d-none');
+    }
+});
+</script>
+</body>
+</html>

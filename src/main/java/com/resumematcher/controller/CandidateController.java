@@ -16,10 +16,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.resumematcher.security.LoginRequired;
+
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1")
+@LoginRequired
 public class CandidateController {
 
     private static final Logger log = LoggerFactory.getLogger(CandidateController.class);

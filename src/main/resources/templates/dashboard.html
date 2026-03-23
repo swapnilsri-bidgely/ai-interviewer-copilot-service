@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('Dashboard — AI Recruiter')"></head>
+<body>
+
+<nav th:replace="fragments/layout :: sidebar"></nav>
+<nav th:replace="fragments/layout :: navbar"></nav>
+
+<main class="main-content">
+    <div class="page-header">
+        <h1>Dashboard</h1>
+        <p>Welcome back! Here's your recruitment overview.</p>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row g-4 mb-4" id="summary-cards">
+        <div class="col-lg-3 col-md-6">
+            <div class="summary-card">
+                <div class="card-icon icon-jobs"><i class="bi bi-briefcase-fill"></i></div>
+                <div class="card-value" id="total-jobs">—</div>
+                <div class="card-label">Total Jobs</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="summary-card">
+                <div class="card-icon icon-candidates"><i class="bi bi-people-fill"></i></div>
+                <div class="card-value" id="total-candidates">—</div>
+                <div class="card-label">Total Candidates</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="summary-card">
+                <div class="card-icon icon-score"><i class="bi bi-graph-up-arrow"></i></div>
+                <div class="card-value" id="avg-score">—</div>
+                <div class="card-label">Avg Match Score</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="summary-card">
+                <div class="card-icon icon-new"><i class="bi bi-file-earmark-person-fill"></i></div>
+                <div class="card-value" id="total-interviews">—</div>
+                <div class="card-label">Total Interviews</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Top Matched Candidates -->
+        <div class="col-lg-8">
+            <div class="table-container">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-trophy-fill text-warning me-2"></i>Top Matched Candidates</span>
+                </div>
+                <div id="top-candidates-table">
+                    <div class="loading-spinner"><div class="spinner-border text-primary"></div> Loading...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Uploads -->
+        <div class="col-lg-4">
+            <div class="table-container">
+                <div class="card-header">
+                    <i class="bi bi-cloud-upload-fill text-primary me-2"></i>Recent Uploads
+                </div>
+                <div id="recent-uploads">
+                    <div class="loading-spinner"><div class="spinner-border text-primary"></div> Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Jobs -->
+    <div class="row g-4 mt-2">
+        <div class="col-12">
+            <div class="table-container">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-briefcase-fill text-primary me-2"></i>Recent Jobs</span>
+                    <a href="/jobs/create" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>New Job</a>
+                </div>
+                <div id="recent-jobs-table">
+                    <div class="loading-spinner"><div class="spinner-border text-primary"></div> Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interview Insights Section -->
+    <div class="row g-4 mt-2">
+        <div class="col-12">
+            <div class="page-header mb-3" style="margin-top:12px">
+                <h4><i class="bi bi-camera-video-fill text-primary me-2"></i>Interview Insights</h4>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interview Summary Cards -->
+    <div class="row g-4 mb-4" id="interview-summary-cards">
+        <div class="col-lg-3 col-md-6">
+            <div class="summary-card">
+                <div class="card-icon" style="background:#f0f9ff;color:#0284c7"><i class="bi bi-camera-video-fill"></i></div>
+                <div class="card-value" id="ins-total-interviews">—</div>
+                <div class="card-label">Interviews Conducted</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="summary-card">
+                <div class="card-icon" style="background:#ecfdf5;color:#059669"><i class="bi bi-person-check-fill"></i></div>
+                <div class="card-value" id="ins-avg-cand-score">—</div>
+                <div class="card-label">Avg Candidate Score</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="summary-card">
+                <div class="card-icon" style="background:#eef2ff;color:#4f46e5"><i class="bi bi-person-badge-fill"></i></div>
+                <div class="card-value" id="ins-avg-int-score">—</div>
+                <div class="card-label">Avg Interviewer Score</div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="summary-card">
+                <div class="card-icon" style="background:#fffbeb;color:#d97706"><i class="bi bi-people-fill"></i></div>
+                <div class="card-value" id="ins-total-interviewers">—</div>
+                <div class="card-label">Active Interviewers</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Top Interviewers -->
+        <div class="col-lg-6">
+            <div class="table-container">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-star-fill text-warning me-2"></i>Top Interviewers</span>
+                    <a href="/interviewers" class="btn btn-outline-primary btn-sm">View All</a>
+                </div>
+                <div id="top-interviewers-table">
+                    <div class="loading-spinner"><div class="spinner-border text-primary"></div> Loading...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Interviews -->
+        <div class="col-lg-6">
+            <div class="table-container">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-clock-history text-primary me-2"></i>Recent Interviews</span>
+                    <a href="/interviews" class="btn btn-outline-primary btn-sm">View All</a>
+                </div>
+                <div id="recent-interviews-table">
+                    <div class="loading-spinner"><div class="spinner-border text-primary"></div> Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="fragments/layout :: scripts"></div>
+<script>
+(async function loadDashboard() {
+    try {
+        var data = await Api.dashboard();
+
+        // Summary cards
+        document.getElementById('total-jobs').textContent = data.summary.totalJobs || 0;
+        document.getElementById('total-candidates').textContent = data.summary.totalCandidates || 0;
+        document.getElementById('avg-score').textContent = data.summary.averageMatchScore ? data.summary.averageMatchScore + '%' : '—';
+        document.getElementById('total-interviews').textContent = data.summary.totalInterviews || 0;
+
+        // Top matched candidates
+        var topEl = document.getElementById('top-candidates-table');
+        if (data.topMatchedCandidates && data.topMatchedCandidates.length > 0) {
+            var html = '<table class="table"><thead><tr><th>Candidate</th><th>Job</th><th>Score</th><th>Recommendation</th><th>Date</th><th></th></tr></thead><tbody>';
+            data.topMatchedCandidates.forEach(function(c) {
+                html += '<tr><td><strong>' + escapeHtml(c.candidateName || '—') + '</strong><br><small class="text-muted">' + escapeHtml(c.candidateEmail || '') + '</small></td>'
+                    + '<td>' + escapeHtml(c.jobTitle || '—') + '</td>'
+                    + '<td><span class="fw-bold" style="color:' + (c.matchScore >= 80 ? 'var(--success)' : c.matchScore >= 60 ? 'var(--warning)' : 'var(--danger)') + '">' + (c.matchScore || 0) + '%</span></td>'
+                    + '<td>' + getRecommendationBadge(c.recommendation) + '</td>'
+                    + '<td>' + formatDate(c.matchedAt) + '</td>'
+                    + '<td><a href="/candidates/' + c.candidateId + '" class="btn btn-sm btn-outline-primary">View</a></td></tr>';
+            });
+            html += '</tbody></table>';
+            topEl.innerHTML = html;
+        } else {
+            showEmpty('top-candidates-table', 'No matches yet. Upload resumes to get started.');
+        }
+
+        // Recent uploads
+        var uploadsEl = document.getElementById('recent-uploads');
+        if (data.recentUploads && data.recentUploads.length > 0) {
+            var uhtml = '<div class="list-group list-group-flush">';
+            data.recentUploads.forEach(function(u) {
+                uhtml += '<a href="/candidates/' + u.candidateId + '" class="list-group-item list-group-item-action py-3">'
+                    + '<div class="d-flex align-items-center gap-3">'
+                    + '<div class="rounded-circle bg-primary bg-opacity-10 d-flex align-items-center justify-content-center" style="width:40px;height:40px"><i class="bi bi-person-fill text-primary"></i></div>'
+                    + '<div><div class="fw-semibold">' + escapeHtml(u.candidateName || 'Unknown') + '</div>'
+                    + '<small class="text-muted">' + escapeHtml(u.resumeFileName || 'resume') + ' &middot; ' + formatDate(u.uploadedAt) + '</small></div>'
+                    + '</div></a>';
+            });
+            uhtml += '</div>';
+            uploadsEl.innerHTML = uhtml;
+        } else {
+            showEmpty('recent-uploads', 'No uploads yet');
+        }
+
+        // Recent jobs
+        var jobsEl = document.getElementById('recent-jobs-table');
+        if (data.recentJobs && data.recentJobs.length > 0) {
+            var jhtml = '<table class="table"><thead><tr><th>Title</th><th>Department</th><th>Location</th><th>Candidates</th><th>Created</th><th></th></tr></thead><tbody>';
+            data.recentJobs.forEach(function(j) {
+                jhtml += '<tr><td><strong>' + escapeHtml(j.title) + '</strong></td>'
+                    + '<td>' + escapeHtml(j.department || '—') + '</td>'
+                    + '<td>' + escapeHtml(j.location || '—') + '</td>'
+                    + '<td><span class="badge bg-primary bg-opacity-10 text-primary">' + (j.candidateCount || 0) + '</span></td>'
+                    + '<td>' + formatDate(j.createdAt) + '</td>'
+                    + '<td><a href="/jobs/' + j.jobId + '" class="btn btn-sm btn-outline-primary">View</a></td></tr>';
+            });
+            jhtml += '</tbody></table>';
+            jobsEl.innerHTML = jhtml;
+        } else {
+            showEmpty('recent-jobs-table', 'No jobs created yet');
+        }
+
+        // ── Interview Insights ────────────────────────────────────────
+        var ins = data.interviewInsights;
+        if (ins) {
+            document.getElementById('ins-total-interviews').textContent = ins.totalInterviewsConducted || 0;
+            document.getElementById('ins-avg-cand-score').textContent = ins.avgCandidateScore ? ins.avgCandidateScore + '/100' : '—';
+            document.getElementById('ins-avg-int-score').textContent = ins.avgInterviewerScore ? ins.avgInterviewerScore + '/100' : '—';
+            document.getElementById('ins-total-interviewers').textContent = ins.totalInterviewers || 0;
+
+            // Top interviewers
+            var tiEl = document.getElementById('top-interviewers-table');
+            if (ins.topInterviewers && ins.topInterviewers.length > 0) {
+                var tihtml = '<table class="table"><thead><tr><th>Name</th><th>Specialization</th><th>Interviews</th><th>Avg Score</th></tr></thead><tbody>';
+                ins.topInterviewers.forEach(function(ti, idx) {
+                    var badge = idx === 0 ? '<span class="rank-badge rank-1">1</span> ' : idx === 1 ? '<span class="rank-badge rank-2">2</span> ' : idx === 2 ? '<span class="rank-badge rank-3">3</span> ' : '';
+                    tihtml += '<tr><td>' + badge + '<strong>' + escapeHtml(ti.name) + '</strong><br><small class="text-muted">' + escapeHtml(ti.department || '') + '</small></td>'
+                        + '<td><span class="skill-tag skill-tag-default">' + escapeHtml(ti.specialization || '—') + '</span></td>'
+                        + '<td><span class="badge bg-primary bg-opacity-10 text-primary">' + (ti.interviewCount || 0) + '</span></td>'
+                        + '<td><span class="fw-bold" style="color:' + (ti.avgScore >= 80 ? 'var(--success)' : ti.avgScore >= 60 ? 'var(--warning)' : 'var(--danger)') + '">' + (ti.avgScore || '—') + '</span></td>'
+                        + '</tr>';
+                });
+                tihtml += '</tbody></table>';
+                tiEl.innerHTML = tihtml;
+            } else {
+                showEmpty('top-interviewers-table', 'No interviewer data yet');
+            }
+
+            // Recent interviews
+            var riEl = document.getElementById('recent-interviews-table');
+            if (ins.recentInterviews && ins.recentInterviews.length > 0) {
+                var rihtml = '<table class="table"><thead><tr><th>Candidate</th><th>Round</th><th>Scores</th><th>Date</th><th></th></tr></thead><tbody>';
+                ins.recentInterviews.forEach(function(ri) {
+                    rihtml += '<tr>'
+                        + '<td><strong>' + escapeHtml(ri.candidateName || '—') + '</strong><br><small class="text-muted">' + escapeHtml(ri.jobTitle || '') + '</small></td>'
+                        + '<td>' + escapeHtml(ri.roundName || '—') + '</td>'
+                        + '<td><span class="text-success fw-bold">' + (ri.candidateScore || '—') + '</span> / <span style="color:var(--primary)" class="fw-bold">' + (ri.interviewerScore || '—') + '</span></td>'
+                        + '<td>' + formatDate(ri.createdAt) + '</td>'
+                        + '<td><a href="/interviews/' + ri.id + '" class="btn btn-sm btn-outline-primary">View</a></td>'
+                        + '</tr>';
+                });
+                rihtml += '</tbody></table>';
+                riEl.innerHTML = rihtml;
+            } else {
+                showEmpty('recent-interviews-table', 'No interviews yet');
+            }
+        } else {
+            showEmpty('top-interviewers-table', 'No interview data yet');
+            showEmpty('recent-interviews-table', 'No interviews yet');
+        }
+
+    } catch (err) {
+        showToast('Failed to load dashboard: ' + err.message, 'error');
+    }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('Interview Feedback — AI Recruiter')"></head>
+<body>
+
+<nav th:replace="fragments/layout :: sidebar"></nav>
+<nav th:replace="fragments/layout :: navbar"></nav>
+
+<main class="main-content">
+    <div class="page-header d-flex justify-content-between align-items-center">
+        <div>
+            <h1 id="page-title">Interview Feedback</h1>
+            <p id="page-subtitle" class="text-muted">Loading...</p>
+        </div>
+        <a href="/interviews" class="btn btn-secondary"><i class="bi bi-arrow-left me-1"></i>Back to Interviews</a>
+    </div>
+
+    <!-- Score Overview -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="analysis-section text-center">
+                <h5><i class="bi bi-person-check-fill"></i> Candidate Evaluation</h5>
+                <div class="score-gauge">
+                    <canvas id="candidate-gauge"></canvas>
+                    <div class="score-gauge-value" id="cand-score-val">—</div>
+                </div>
+                <div class="mt-3" id="cand-recommendation"></div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="analysis-section text-center">
+                <h5><i class="bi bi-person-badge-fill"></i> Interviewer Evaluation</h5>
+                <div class="score-gauge">
+                    <canvas id="interviewer-gauge"></canvas>
+                    <div class="score-gauge-value" id="int-score-val">—</div>
+                </div>
+                <div class="mt-3" id="int-rating"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Candidate Details -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="analysis-section">
+                <h5><i class="bi bi-clipboard-data"></i> Candidate Performance</h5>
+                <div class="row g-3 mb-3">
+                    <div class="col-4 text-center">
+                        <div class="p-2 rounded" style="background:var(--primary-light)">
+                            <div class="fw-bold" id="cand-comm-score" style="font-size:1.5rem;color:var(--primary)">—</div>
+                            <small class="text-muted">Communication</small>
+                        </div>
+                    </div>
+                    <div class="col-4 text-center">
+                        <div class="p-2 rounded" style="background:var(--success-light)">
+                            <div class="fw-bold" id="cand-ps-score" style="font-size:1.5rem;color:var(--success)">—</div>
+                            <small class="text-muted">Problem Solving</small>
+                        </div>
+                    </div>
+                    <div class="col-4 text-center">
+                        <div class="p-2 rounded" style="background:var(--warning-light)">
+                            <div class="fw-bold" id="cand-tech-depth" style="font-size:1.5rem;color:var(--warning)">—</div>
+                            <small class="text-muted">Technical Depth</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <strong class="text-success"><i class="bi bi-check-circle me-1"></i>Strengths</strong>
+                    <div class="mt-1" id="cand-strengths"></div>
+                </div>
+                <div class="mb-3">
+                    <strong class="text-danger"><i class="bi bi-x-circle me-1"></i>Weaknesses</strong>
+                    <div class="mt-1" id="cand-weaknesses"></div>
+                </div>
+                <div class="ai-explanation" id="cand-summary"></div>
+            </div>
+        </div>
+
+        <!-- Interviewer Details -->
+        <div class="col-lg-6">
+            <div class="analysis-section">
+                <h5><i class="bi bi-person-gear"></i> Interviewer Performance</h5>
+                <div class="row g-3 mb-3">
+                    <div class="col-6 text-center">
+                        <div class="p-2 rounded" style="background:var(--primary-light)">
+                            <div class="fw-bold" id="int-qq-score" style="font-size:1.5rem;color:var(--primary)">—</div>
+                            <small class="text-muted">Question Quality</small>
+                        </div>
+                    </div>
+                    <div class="col-6 text-center">
+                        <div class="p-2 rounded" style="background:var(--success-light)">
+                            <div class="fw-bold" id="int-qr-score" style="font-size:1.5rem;color:var(--success)">—</div>
+                            <small class="text-muted">Question Relevance</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <strong class="text-warning"><i class="bi bi-shield-exclamation me-1"></i>Bias Detection</strong>
+                    <div class="mt-1" id="int-bias"></div>
+                </div>
+                <div class="mb-3">
+                    <strong class="text-success"><i class="bi bi-check-circle me-1"></i>Strengths</strong>
+                    <div class="mt-1" id="int-strengths"></div>
+                </div>
+                <div class="mb-3">
+                    <strong class="text-warning"><i class="bi bi-arrow-up-circle me-1"></i>Areas for Improvement</strong>
+                    <div class="mt-1" id="int-improvements"></div>
+                </div>
+                <div class="ai-explanation" id="int-summary"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Round Info -->
+    <div class="analysis-section">
+        <h5><i class="bi bi-info-circle"></i> Round Details</h5>
+        <div class="row g-3" id="round-info">
+            <div class="loading-spinner"><div class="spinner-border text-primary"></div> Loading...</div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="fragments/layout :: scripts"></div>
+<script>
+(async function loadFeedback() {
+    var id = getPathParam(1);
+    if (!id) return;
+
+    try {
+        var f = await Api.getInterviewFeedback(id);
+
+        document.getElementById('page-title').textContent = (f.candidateName || 'Candidate') + ' — ' + (f.roundName || 'Interview');
+        document.getElementById('page-subtitle').textContent = (f.jobTitle || 'Job') + ' · ' + (f.interviewerName ? 'Interviewer: ' + f.interviewerName : '') + ' · ' + formatDate(f.createdAt);
+
+        // Candidate gauge
+        if (f.candidateScore) {
+            createScoreGauge('candidate-gauge', f.candidateScore);
+            document.getElementById('cand-score-val').textContent = f.candidateScore;
+        }
+        document.getElementById('cand-recommendation').innerHTML = getRecommendationBadge(f.candidateRecommendation);
+
+        // Interviewer gauge
+        if (f.interviewerScore) {
+            createScoreGauge('interviewer-gauge', f.interviewerScore);
+            document.getElementById('int-score-val').textContent = f.interviewerScore;
+        }
+        document.getElementById('int-rating').innerHTML = '<span class="badge bg-primary bg-opacity-10 text-primary" style="font-size:0.9rem">' + escapeHtml(f.interviewerRating || '—') + '</span>';
+
+        // Candidate details
+        document.getElementById('cand-comm-score').textContent = f.communicationScore || '—';
+        document.getElementById('cand-ps-score').textContent = f.problemSolvingScore || '—';
+        document.getElementById('cand-tech-depth').textContent = f.technicalDepth || '—';
+        document.getElementById('cand-strengths').innerHTML = renderSkillTags(f.candidateStrengths ? Array.from(f.candidateStrengths) : [], 'skill-tag-match');
+        document.getElementById('cand-weaknesses').innerHTML = renderSkillTags(f.candidateWeaknesses ? Array.from(f.candidateWeaknesses) : [], 'skill-tag-missing');
+        document.getElementById('cand-summary').textContent = f.candidateSummary || 'No summary available.';
+
+        // Interviewer details
+        document.getElementById('int-qq-score').textContent = f.questionQualityScore || '—';
+        document.getElementById('int-qr-score').textContent = f.questionRelevanceScore || '—';
+        document.getElementById('int-bias').innerHTML = '<span class="' + (f.biasDetection && f.biasDetection.toLowerCase().indexOf('none') < 0 ? 'text-danger' : 'text-success') + '">' + escapeHtml(f.biasDetection || 'No bias detected') + '</span>';
+        document.getElementById('int-strengths').innerHTML = renderSkillTags(f.interviewerStrengths ? Array.from(f.interviewerStrengths) : [], 'skill-tag-match');
+        document.getElementById('int-improvements').innerHTML = renderSkillTags(f.interviewerImprovements ? Array.from(f.interviewerImprovements) : [], 'skill-tag-missing');
+        document.getElementById('int-summary').textContent = f.interviewerSummary || 'No summary available.';
+
+        // Round info
+        var rhtml = '<div class="col-md-3"><strong>Round:</strong> ' + escapeHtml(f.roundName || '—') + '</div>'
+            + '<div class="col-md-3"><strong>Round #:</strong> ' + (f.roundNumber || '—') + '</div>'
+            + '<div class="col-md-3"><strong>Type:</strong> <span class="skill-tag skill-tag-default">' + escapeHtml(f.roundType || '—') + '</span></div>'
+            + '<div class="col-md-3"><strong>Interviewer:</strong> '
+            + (f.interviewerName ? '<a href="/interviewers" class="text-primary">' + escapeHtml(f.interviewerName) + '</a>' : '—')
+            + '</div>';
+        document.getElementById('round-info').innerHTML = rhtml;
+
+    } catch (err) {
+        showToast('Failed to load feedback: ' + err.message, 'error');
+    }
+})();
+</script>
+</body>
+</html>
