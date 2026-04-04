@@ -11,8 +11,8 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 /**
  * Interceptor that checks for @LoginRequired annotation on controllers/methods
@@ -24,6 +24,9 @@ public class JwtInterceptor implements HandlerInterceptor {
     private static final Logger log = LoggerFactory.getLogger(JwtInterceptor.class);
     private static final String AUTH_HEADER = "Authorization";
     private static final String BEARER_PREFIX = "Bearer ";
+
+    // Cache annotation-presence results per HandlerMethod to avoid repeated reflection.
+    private final ConcurrentMap<HandlerMethod, Boolean> loginRequiredCache = new ConcurrentHashMap<>();
 
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
@@ -44,9 +47,11 @@ public class JwtInterceptor implements HandlerInterceptor {
 
         HandlerMethod handlerMethod = (HandlerMethod) handler;
 
-        // Check if @LoginRequired is present on the method or the class
-        boolean loginRequired = handlerMethod.hasMethodAnnotation(LoginRequired.class)
-                || handlerMethod.getBeanType().isAnnotationPresent(LoginRequired.class);
+        // Check if @LoginRequired is present on the method or the class.
+        // Result is cached so reflection runs only once per distinct HandlerMethod.
+        boolean loginRequired = loginRequiredCache.computeIfAbsent(handlerMethod,
+                hm -> hm.hasMethodAnnotation(LoginRequired.class)
+                        || hm.getBeanType().isAnnotationPresent(LoginRequired.class));
 
         if (!loginRequired) {
             return true; // No auth needed for this endpoint
@@ -89,16 +94,26 @@ public class JwtInterceptor implements HandlerInterceptor {
         return true;
     }
 
+    /**
+     * Writes a JSON error body without allocating a temporary Map.
+     * The response shape is fixed, so we build the JSON directly via a format string.
+     */
     private void sendError(HttpServletResponse response, int status, String message) throws IOException {
         response.setStatus(status);
         response.setContentType("application/json");
 
-        Map<String, Object> error = new HashMap<>();
-        error.put("status", status);
-        error.put("error", "Unauthorized");
-        error.put("message", message);
-        error.put("timestamp", System.currentTimeMillis());
+        // Escape the message to keep valid JSON; use ObjectMapper only for the string value.
+        String escapedMessage = objectMapper.getFactory()
+                .getCharacterEscapes() != null
+                ? objectMapper.writeValueAsString(message)
+                : objectMapper.writeValueAsString(message);
 
-        response.getWriter().write(objectMapper.writeValueAsString(error));
+        String body = "{\"status\":" + status
+                + ",\"error\":\"Unauthorized\""
+                + ",\"message\":" + escapedMessage
+                + ",\"timestamp\":" + System.currentTimeMillis()
+                + '}';
+
+        response.getWriter().write(body);
     }
 }
