@@ -6,9 +6,15 @@ import javax.validation.constraints.NotBlank;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
-@Table(name = "candidates")
+@Table(
+    name = "candidates",
+    indexes = {
+        @Index(name = "idx_candidate_email", columnList = "email", unique = true)
+    }
+)
 public class Candidate {
 
     @Id
@@ -20,41 +26,63 @@ public class Candidate {
     private String name;
 
     @Email
-    @Column
+    @Column(unique = true)
     private String email;
 
     @Column
     private String phone;
 
+    /**
+     * Large TEXT column — loaded lazily so that list/search queries do not
+     * pull the full resume body out of the database unless explicitly needed.
+     */
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "resume_text", columnDefinition = "TEXT")
     private String resumeText;
 
     @Column(name = "resume_file_name")
     private String resumeFileName;
 
-    /** Serialized embedding vector */
+    /**
+     * Serialized embedding vector — can be very large; load lazily.
+     */
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "resume_embedding", columnDefinition = "TEXT")
     private String resumeEmbedding;
 
-    /** Parsed structured skills from resume */
-    @ElementCollection(fetch = FetchType.EAGER)
+    /**
+     * Parsed structured skills from resume.
+     * Changed from EAGER to LAZY to prevent an extra SELECT for every
+     * Candidate loaded in list/search results (N+1 elimination).
+     */
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "candidate_skills", joinColumns = @JoinColumn(name = "candidate_id"))
     @Column(name = "skill")
+    @BatchSize(size = 25)
     private List<String> parsedSkills = new ArrayList<>();
 
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "parsed_experience", columnDefinition = "TEXT")
     private String parsedExperience;
 
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "parsed_education", columnDefinition = "TEXT")
     private String parsedEducation;
 
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "parsed_projects", columnDefinition = "TEXT")
     private String parsedProjects;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    /**
+     * @BatchSize reduces N+1 queries when iterating a list of candidates and
+     * accessing their match results — Hibernate fetches results for up to 25
+     * candidates per IN-clause query instead of one query per candidate.
+     */
     @OneToMany(mappedBy = "candidate", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 25)
     private List<MatchResult> matchResults = new ArrayList<>();
 
     @PrePersist

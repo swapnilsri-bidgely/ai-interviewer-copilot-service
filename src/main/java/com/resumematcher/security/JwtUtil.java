@@ -25,24 +25,32 @@ public class JwtUtil {
 
     private SecretKey secretKey;
 
+    // Built once and reused — JwtParser is thread-safe after construction
+    private JwtParser jwtParser;
+
     @PostConstruct
     public void init() {
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        // Build the parser once instead of on every validateToken call
+        this.jwtParser = Jwts.parserBuilder()
+                .setSigningKey(secretKey)
+                .build();
     }
 
     /**
      * Generate JWT token for an authenticated HR user.
      */
     public String generateToken(Long userId, String email, String fullName, String role) {
-        Date now = new Date();
-        Date expiry = new Date(now.getTime() + expirationMs);
+        // Single System.currentTimeMillis() call; one fewer Date allocation
+        long nowMillis = System.currentTimeMillis();
+        Date expiry = new Date(nowMillis + expirationMs);
 
         return Jwts.builder()
                 .setSubject(email)
                 .claim("userId", userId)
                 .claim("fullName", fullName)
                 .claim("role", role)
-                .setIssuedAt(now)
+                .setIssuedAt(new Date(nowMillis))
                 .setExpiration(expiry)
                 .signWith(secretKey, SignatureAlgorithm.HS256)
                 .compact();
@@ -50,12 +58,14 @@ public class JwtUtil {
 
     /**
      * Validate token and return claims. Returns null if invalid.
+     * Callers that need multiple fields should use this method once
+     * and interrogate the returned Claims object directly, avoiding
+     * repeated cryptographic verification.
      */
     public Claims validateToken(String token) {
         try {
-            return Jwts.parserBuilder()
-                    .setSigningKey(secretKey)
-                    .build()
+            // Reuses the pre-built, thread-safe JwtParser
+            return jwtParser
                     .parseClaimsJws(token)
                     .getBody();
         } catch (ExpiredJwtException e) {
@@ -74,6 +84,8 @@ public class JwtUtil {
 
     /**
      * Extract email (subject) from token.
+     * NOTE: prefer calling validateToken() once and reading claims directly
+     * when you also need other fields, to avoid a second parse+verify cycle.
      */
     public String getEmailFromToken(String token) {
         Claims claims = validateToken(token);
@@ -82,6 +94,8 @@ public class JwtUtil {
 
     /**
      * Extract userId from token.
+     * NOTE: prefer calling validateToken() once and reading claims directly
+     * when you also need other fields, to avoid a second parse+verify cycle.
      */
     public Long getUserIdFromToken(String token) {
         Claims claims = validateToken(token);

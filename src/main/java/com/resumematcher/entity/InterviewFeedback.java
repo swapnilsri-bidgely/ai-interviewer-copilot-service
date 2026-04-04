@@ -57,12 +57,12 @@ public class InterviewFeedback {
     @Column(name = "problem_solving_score")
     private Integer problemSolvingScore;
 
-    @ElementCollection(fetch = FetchType.EAGER)
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "feedback_strengths", joinColumns = @JoinColumn(name = "feedback_id"))
     @Column(name = "strength")
     private Set<String> candidateStrengths = new HashSet<>();
 
-    @ElementCollection(fetch = FetchType.EAGER)
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "feedback_weaknesses", joinColumns = @JoinColumn(name = "feedback_id"))
     @Column(name = "weakness")
     private Set<String> candidateWeaknesses = new HashSet<>();
@@ -87,12 +87,12 @@ public class InterviewFeedback {
     @Column(name = "bias_detection")
     private String biasDetection;
 
-    @ElementCollection(fetch = FetchType.EAGER)
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "feedback_interviewer_strengths", joinColumns = @JoinColumn(name = "feedback_id"))
     @Column(name = "strength")
     private Set<String> interviewerStrengths = new HashSet<>();
 
-    @ElementCollection(fetch = FetchType.EAGER)
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "feedback_interviewer_improvements", joinColumns = @JoinColumn(name = "feedback_id"))
     @Column(name = "improvement")
     private Set<String> interviewerImprovements = new HashSet<>();

@@ -30,7 +30,8 @@ public class DocumentParser {
 
     private static final long MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
-    private final Tika tika = new Tika();
+    // Tika is stateless and thread-safe; share a single instance.
+    private static final Tika tika = new Tika();
 
     /**
      * Extract raw text from any supported document file.
@@ -42,7 +43,8 @@ public class DocumentParser {
     public String extractText(MultipartFile file, String fileLabel) {
         validateFile(file, fileLabel);
         try (InputStream is = file.getInputStream()) {
-            String text = tika.parseToString(is);
+            // Use Integer.MAX_VALUE to avoid Tika's default 100 000-character truncation.
+            String text = tika.parseToString(is, Integer.MAX_VALUE);
             log.info("Extracted {} characters from {} file: {}",
                     text.length(), fileLabel, file.getOriginalFilename());
             return text;
@@ -73,16 +75,28 @@ public class DocumentParser {
 
     /**
      * Extract skills from document text by matching against a known skill set.
+     *
+     * Pre-lowercases the full text once and pre-lowercases each skill once,
+     * then uses a TreeSet to collect results in sorted order without a second pass.
      */
     public List<String> extractSkills(String text, Set<String> knownSkills) {
-        String lower = text.toLowerCase();
-        List<String> found = new ArrayList<>();
+        String lowerText = text.toLowerCase();
+
+        // Pre-build a map of lowercased skill -> original skill to avoid
+        // calling skill.toLowerCase() on every lookup iteration.
+        Map<String, String> lowerToOriginal = new HashMap<>((int) (knownSkills.size() / 0.75f) + 1);
         for (String skill : knownSkills) {
-            if (lower.contains(skill.toLowerCase())) {
-                found.add(skill);
+            lowerToOriginal.put(skill.toLowerCase(), skill);
+        }
+
+        // TreeSet keeps results sorted as they are inserted, avoiding a separate sort pass.
+        TreeSet<String> found = new TreeSet<>();
+        for (Map.Entry<String, String> entry : lowerToOriginal.entrySet()) {
+            if (lowerText.contains(entry.getKey())) {
+                found.add(entry.getValue());
             }
         }
-        Collections.sort(found);
-        return found;
+
+        return new ArrayList<>(found);
     }
 }

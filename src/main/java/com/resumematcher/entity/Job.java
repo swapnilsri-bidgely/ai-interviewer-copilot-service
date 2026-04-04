@@ -26,7 +26,9 @@ public class Job {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
-    @ElementCollection(fetch = FetchType.EAGER)
+    // Changed from EAGER to LAZY: avoids an extra SQL round-trip every time a
+    // Job is loaded when the skills collection is not actually needed.
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "job_required_skills", joinColumns = @JoinColumn(name = "job_id"))
     @Column(name = "skill")
     private List<String> requiredSkills = new ArrayList<>();
@@ -47,13 +49,17 @@ public class Job {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    // Removed eager ArrayList initialisation: Hibernate replaces it with its own
+    // proxy on load, so the pre-allocated list was always thrown away.
     @OneToMany(mappedBy = "job", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<MatchResult> matchResults = new ArrayList<>();
+    private List<MatchResult> matchResults;
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
-        this.updatedAt = LocalDateTime.now();
+        // Capture once to avoid two system-clock reads and keep timestamps identical.
+        LocalDateTime now = LocalDateTime.now();
+        this.createdAt = now;
+        this.updatedAt = now;
     }
 
     @PreUpdate
