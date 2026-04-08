@@ -8,13 +8,20 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.AsyncConfigurer;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
-import java.lang.reflect.Method;
 import java.util.concurrent.Executor;
 
 @Configuration
 public class AsyncConfig implements AsyncConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(AsyncConfig.class);
+
+    // Single handler instance — allocated once, reused on every call.
+    private static final AsyncUncaughtExceptionHandler UNCAUGHT_HANDLER =
+            (ex, method, params) ->
+                    log.error("Async exception in {}: {}", method.getName(), ex.getMessage(), ex);
+
+    // Cached executor so that getAsyncExecutor() never constructs a second pool.
+    private ThreadPoolTaskExecutor matchingExecutor;
 
     @Bean(name = "matchingTaskExecutor")
     public Executor matchingTaskExecutor() {
@@ -26,21 +33,21 @@ public class AsyncConfig implements AsyncConfigurer {
         executor.setRejectedExecutionHandler((r, e) ->
                 log.error("Matching task rejected — queue full. Consider scaling."));
         executor.initialize();
+        this.matchingExecutor = executor;
         return executor;
     }
 
     @Override
     public Executor getAsyncExecutor() {
-        return matchingTaskExecutor();
+        // Return the already-initialised singleton instead of constructing a new one.
+        if (matchingExecutor == null) {
+            matchingTaskExecutor();
+        }
+        return matchingExecutor;
     }
 
     @Override
     public AsyncUncaughtExceptionHandler getAsyncUncaughtExceptionHandler() {
-        return new AsyncUncaughtExceptionHandler() {
-            @Override
-            public void handleUncaughtException(Throwable ex, Method method, Object... params) {
-                log.error("Async exception in {}: {}", method.getName(), ex.getMessage(), ex);
-            }
-        };
+        return UNCAUGHT_HANDLER;
     }
 }

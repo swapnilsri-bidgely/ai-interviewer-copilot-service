@@ -29,16 +29,35 @@ public class ResumeParser {
         this.documentParser = documentParser;
     }
 
-    // ── Common tech skills for keyword extraction ──────────────────────
-    private static final Set<String> KNOWN_SKILLS = new HashSet<>(Arrays.asList(
-            "java", "python", "javascript", "typescript", "c++", "c#", "go", "rust", "kotlin", "scala",
-            "spring boot", "spring", "react", "angular", "vue", "node.js", "django", "flask", "express",
-            "aws", "azure", "gcp", "docker", "kubernetes", "terraform", "jenkins", "ci/cd",
-            "postgresql", "mysql", "mongodb", "redis", "elasticsearch", "kafka", "rabbitmq",
-            "rest", "graphql", "grpc", "microservices", "html", "css", "sql", "nosql",
-            "git", "linux", "agile", "scrum", "jira", "machine learning", "deep learning",
-            "tensorflow", "pytorch", "nlp", "data science", "spark", "hadoop",
-            "spring security", "hibernate", "jpa", "maven", "gradle"
+    // ── Pre-compiled regex patterns ────────────────────────────────────
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
+
+    private static final Pattern PHONE_PATTERN =
+            Pattern.compile("(?:\\+?\\d{1,3}[-. \\s]?)?\\(?\\d{3}\\)?[-. \\s]?\\d{3}[-. \\s]?\\d{4}");
+
+    // ── Common tech skills for keyword extraction (pre-lowercased) ─────
+    private static final Set<String> KNOWN_SKILLS;
+    static {
+        Set<String> skills = new HashSet<>(Arrays.asList(
+                "java", "python", "javascript", "typescript", "c++", "c#", "go", "rust", "kotlin", "scala",
+                "spring boot", "spring", "react", "angular", "vue", "node.js", "django", "flask", "express",
+                "aws", "azure", "gcp", "docker", "kubernetes", "terraform", "jenkins", "ci/cd",
+                "postgresql", "mysql", "mongodb", "redis", "elasticsearch", "kafka", "rabbitmq",
+                "rest", "graphql", "grpc", "microservices", "html", "css", "sql", "nosql",
+                "git", "linux", "agile", "scrum", "jira", "machine learning", "deep learning",
+                "tensorflow", "pytorch", "nlp", "data science", "spark", "hadoop",
+                "spring security", "hibernate", "jpa", "maven", "gradle"
+        ));
+        // All entries are already lowercase; store as-is (no runtime toLowerCase needed)
+        KNOWN_SKILLS = Collections.unmodifiableSet(skills);
+    }
+
+    // ── Static section-header list used in isSectionHeader() ──────────
+    private static final List<String> ALL_SECTION_HEADERS = Collections.unmodifiableList(Arrays.asList(
+            "experience", "education", "skills", "projects", "summary",
+            "objective", "certifications", "awards", "references",
+            "work history", "professional", "technical", "languages"
     ));
 
     /**
@@ -52,6 +71,7 @@ public class ResumeParser {
      * Extract candidate name — heuristic: first non-empty line.
      */
     public String extractName(String resumeText) {
+        // Split once; reuse array
         String[] lines = resumeText.split("\\n");
         for (String line : lines) {
             String trimmed = line.trim();
@@ -66,8 +86,7 @@ public class ResumeParser {
      * Extract email address from resume text.
      */
     public String extractEmail(String resumeText) {
-        Pattern pattern = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
-        Matcher matcher = pattern.matcher(resumeText);
+        Matcher matcher = EMAIL_PATTERN.matcher(resumeText);
         return matcher.find() ? matcher.group() : null;
     }
 
@@ -75,19 +94,20 @@ public class ResumeParser {
      * Extract phone number from resume text.
      */
     public String extractPhone(String resumeText) {
-        Pattern pattern = Pattern.compile("(?:\\+?\\d{1,3}[-.\\s]?)?\\(?\\d{3}\\)?[-.\\s]?\\d{3}[-.\\s]?\\d{4}");
-        Matcher matcher = pattern.matcher(resumeText);
+        Matcher matcher = PHONE_PATTERN.matcher(resumeText);
         return matcher.find() ? matcher.group() : null;
     }
 
     /**
      * Extract skills by matching against known skill keywords.
+     * KNOWN_SKILLS entries are already lowercased, so only resumeText is lowercased once.
      */
     public List<String> extractSkills(String resumeText) {
         String lower = resumeText.toLowerCase();
         List<String> found = new ArrayList<>();
         for (String skill : KNOWN_SKILLS) {
-            if (lower.contains(skill.toLowerCase())) {
+            // skill is already lowercase; no per-iteration toLowerCase() needed
+            if (lower.contains(skill)) {
                 found.add(skill);
             }
         }
@@ -149,13 +169,12 @@ public class ResumeParser {
         return result.isEmpty() ? null : result;
     }
 
+    /**
+     * Uses the pre-allocated static ALL_SECTION_HEADERS list instead of
+     * allocating a new List on every call.
+     */
     private boolean isSectionHeader(String line) {
-        List<String> allHeaders = Arrays.asList(
-                "experience", "education", "skills", "projects", "summary",
-                "objective", "certifications", "awards", "references",
-                "work history", "professional", "technical", "languages"
-        );
-        return matchesAny(line, allHeaders);
+        return matchesAny(line, ALL_SECTION_HEADERS);
     }
 
     private boolean matchesAny(String line, List<String> headers) {

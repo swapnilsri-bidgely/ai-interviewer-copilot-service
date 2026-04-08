@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * RAG Retrieval Service.
@@ -28,31 +29,37 @@ public class RetrievalService {
 
     private static final Logger log = LoggerFactory.getLogger(RetrievalService.class);
 
+    /** Pre-compiled pattern to avoid recompiling the regex on every chunkText call. */
+    private static final Pattern PARAGRAPH_SPLIT = Pattern.compile("\\n\\n+");
+
     /**
      * Build enriched context from a Job entity for LLM analysis.
      * Structures the JD into clearly labeled sections.
      */
     public String buildJobContext(Job job) {
-        StringBuilder context = new StringBuilder();
+        // Pre-size based on the description length (dominant contributor) plus
+        // a fixed overhead for labels and metadata, to avoid internal array copies.
+        int descLen = job.getDescription() != null ? job.getDescription().length() : 0;
+        StringBuilder context = new StringBuilder(descLen + 512);
 
-        context.append("Job Title: ").append(job.getTitle()).append("\n");
+        context.append("Job Title: ").append(job.getTitle()).append('\n');
 
         if (job.getDepartment() != null) {
-            context.append("Department: ").append(job.getDepartment()).append("\n");
+            context.append("Department: ").append(job.getDepartment()).append('\n');
         }
         if (job.getLocation() != null) {
-            context.append("Location: ").append(job.getLocation()).append("\n");
+            context.append("Location: ").append(job.getLocation()).append('\n');
         }
         if (job.getExperienceRequired() != null) {
-            context.append("Experience Required: ").append(job.getExperienceRequired()).append("\n");
+            context.append("Experience Required: ").append(job.getExperienceRequired()).append('\n');
         }
 
-        context.append("\nFull Description:\n").append(job.getDescription()).append("\n");
+        context.append("\nFull Description:\n").append(job.getDescription()).append('\n');
 
         if (job.getRequiredSkills() != null && !job.getRequiredSkills().isEmpty()) {
             context.append("\nRequired Skills:\n");
             for (String skill : job.getRequiredSkills()) {
-                context.append("- ").append(skill).append("\n");
+                context.append("- ").append(skill).append('\n');
             }
         }
 
@@ -65,16 +72,25 @@ public class RetrievalService {
      * Splits on paragraph boundaries when possible.
      */
     public List<String> chunkText(String text, int chunkSize) {
-        List<String> chunks = new ArrayList<>();
-        if (text == null || text.isEmpty()) return chunks;
+        if (text == null || text.isEmpty()) return new ArrayList<>();
 
-        String[] paragraphs = text.split("\\n\\n+");
-        StringBuilder current = new StringBuilder();
+        // Estimate number of chunks to avoid ArrayList resizing.
+        int estimatedChunks = Math.max(1, text.length() / chunkSize + 1);
+        List<String> chunks = new ArrayList<>(estimatedChunks);
+
+        // Use the pre-compiled pattern instead of compiling on every call.
+        String[] paragraphs = PARAGRAPH_SPLIT.split(text);
+
+        // Pre-size the buffer to chunkSize; reuse it across iterations.
+        StringBuilder current = new StringBuilder(chunkSize + 64);
 
         for (String paragraph : paragraphs) {
             if (current.length() + paragraph.length() > chunkSize && current.length() > 0) {
-                chunks.add(current.toString().trim());
-                current = new StringBuilder();
+                // Trim trailing whitespace without creating an intermediate String.
+                int end = current.length();
+                while (end > 0 && current.charAt(end - 1) <= ' ') end--;
+                chunks.add(current.substring(0, end));
+                current.setLength(0);  // Reuse buffer instead of allocating a new one.
             }
             current.append(paragraph).append("\n\n");
         }
