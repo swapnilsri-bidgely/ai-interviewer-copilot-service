@@ -1,5 +1,7 @@
 package com.resumematcher.entity;
 
+import org.hibernate.annotations.BatchSize;
+
 import javax.persistence.*;
 import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
@@ -26,35 +28,55 @@ public class Candidate {
     @Column
     private String phone;
 
+    /** Full resume text — loaded lazily to avoid pulling large content for list queries */
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "resume_text", columnDefinition = "TEXT")
     private String resumeText;
 
     @Column(name = "resume_file_name")
     private String resumeFileName;
 
-    /** Serialized embedding vector */
+    /** Serialized embedding vector — loaded lazily due to potentially large size */
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "resume_embedding", columnDefinition = "TEXT")
     private String resumeEmbedding;
 
-    /** Parsed structured skills from resume */
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "candidate_skills", joinColumns = @JoinColumn(name = "candidate_id"))
+    /**
+     * Parsed structured skills from resume.
+     * Switched to LAZY + @BatchSize to prevent N+1 queries when loading
+     * lists of candidates; skills are batch-fetched only when accessed.
+     */
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(
+        name = "candidate_skills",
+        joinColumns = @JoinColumn(name = "candidate_id"),
+        indexes = @Index(name = "idx_candidate_skills_candidate_id", columnList = "candidate_id")
+    )
     @Column(name = "skill")
+    @BatchSize(size = 25)
     private List<String> parsedSkills = new ArrayList<>();
 
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "parsed_experience", columnDefinition = "TEXT")
     private String parsedExperience;
 
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "parsed_education", columnDefinition = "TEXT")
     private String parsedEducation;
 
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "parsed_projects", columnDefinition = "TEXT")
     private String parsedProjects;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @OneToMany(mappedBy = "candidate", cascade = CascadeType.ALL, orphanRemoval = true)
+    /**
+     * Explicit LAZY fetch (JPA default for @OneToMany, but made explicit to prevent
+     * accidental regressions) with batch-size hint for efficient bulk access.
+     */
+    @OneToMany(mappedBy = "candidate", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @BatchSize(size = 25)
     private List<MatchResult> matchResults = new ArrayList<>();
 
     @PrePersist

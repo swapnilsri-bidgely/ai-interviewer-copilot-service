@@ -41,6 +41,29 @@ public class ResumeParser {
             "spring security", "hibernate", "jpa", "maven", "gradle"
     ));
 
+    // ── Pre-compiled regex patterns ────────────────────────────────────
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
+
+    private static final Pattern PHONE_PATTERN =
+            Pattern.compile("(?:\\+?\\d{1,3}[-.\\s]?)?\\(?\\d{3}\\)?[-.\\s]?\\d{3}[-.\\s]?\\d{4}");
+
+    // ── Static section header lists ────────────────────────────────────
+    private static final List<String> EXPERIENCE_HEADERS =
+            Arrays.asList("experience", "work history", "employment", "professional experience");
+
+    private static final List<String> EDUCATION_HEADERS =
+            Arrays.asList("education", "academic", "qualifications", "certifications");
+
+    private static final List<String> PROJECTS_HEADERS =
+            Arrays.asList("projects", "project experience", "key projects", "personal projects");
+
+    private static final List<String> ALL_SECTION_HEADERS = Arrays.asList(
+            "experience", "education", "skills", "projects", "summary",
+            "objective", "certifications", "awards", "references",
+            "work history", "professional", "technical", "languages"
+    );
+
     /**
      * Extract raw text from an uploaded resume file.
      */
@@ -66,8 +89,7 @@ public class ResumeParser {
      * Extract email address from resume text.
      */
     public String extractEmail(String resumeText) {
-        Pattern pattern = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
-        Matcher matcher = pattern.matcher(resumeText);
+        Matcher matcher = EMAIL_PATTERN.matcher(resumeText);
         return matcher.find() ? matcher.group() : null;
     }
 
@@ -75,8 +97,7 @@ public class ResumeParser {
      * Extract phone number from resume text.
      */
     public String extractPhone(String resumeText) {
-        Pattern pattern = Pattern.compile("(?:\\+?\\d{1,3}[-.\\s]?)?\\(?\\d{3}\\)?[-.\\s]?\\d{3}[-.\\s]?\\d{4}");
-        Matcher matcher = pattern.matcher(resumeText);
+        Matcher matcher = PHONE_PATTERN.matcher(resumeText);
         return matcher.find() ? matcher.group() : null;
     }
 
@@ -87,7 +108,8 @@ public class ResumeParser {
         String lower = resumeText.toLowerCase();
         List<String> found = new ArrayList<>();
         for (String skill : KNOWN_SKILLS) {
-            if (lower.contains(skill.toLowerCase())) {
+            // skill is already lowercase — no need to call skill.toLowerCase()
+            if (lower.contains(skill)) {
                 found.add(skill);
             }
         }
@@ -99,30 +121,26 @@ public class ResumeParser {
      * Extract experience section from resume text.
      */
     public String extractExperience(String resumeText) {
-        return extractSection(resumeText,
-                Arrays.asList("experience", "work history", "employment", "professional experience"));
+        return extractSection(resumeText.split("\\n"), EXPERIENCE_HEADERS);
     }
 
     /**
      * Extract education section from resume text.
      */
     public String extractEducation(String resumeText) {
-        return extractSection(resumeText,
-                Arrays.asList("education", "academic", "qualifications", "certifications"));
+        return extractSection(resumeText.split("\\n"), EDUCATION_HEADERS);
     }
 
     /**
      * Extract projects section from resume text.
      */
     public String extractProjects(String resumeText) {
-        return extractSection(resumeText,
-                Arrays.asList("projects", "project experience", "key projects", "personal projects"));
+        return extractSection(resumeText.split("\\n"), PROJECTS_HEADERS);
     }
 
     // ── Internal helpers ───────────────────────────────────────────────
 
-    private String extractSection(String text, List<String> sectionHeaders) {
-        String[] lines = text.split("\\n");
+    private String extractSection(String[] lines, List<String> sectionHeaders) {
         StringBuilder section = new StringBuilder();
         boolean inSection = false;
 
@@ -150,12 +168,7 @@ public class ResumeParser {
     }
 
     private boolean isSectionHeader(String line) {
-        List<String> allHeaders = Arrays.asList(
-                "experience", "education", "skills", "projects", "summary",
-                "objective", "certifications", "awards", "references",
-                "work history", "professional", "technical", "languages"
-        );
-        return matchesAny(line, allHeaders);
+        return matchesAny(line, ALL_SECTION_HEADERS);
     }
 
     private boolean matchesAny(String line, List<String> headers) {

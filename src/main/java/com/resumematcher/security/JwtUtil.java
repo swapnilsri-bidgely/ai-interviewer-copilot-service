@@ -25,9 +25,15 @@ public class JwtUtil {
 
     private SecretKey secretKey;
 
+    // Built once and reused — parser construction is not free
+    private JwtParser jwtParser;
+
     @PostConstruct
     public void init() {
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        this.jwtParser = Jwts.parserBuilder()
+                .setSigningKey(secretKey)
+                .build();
     }
 
     /**
@@ -50,12 +56,12 @@ public class JwtUtil {
 
     /**
      * Validate token and return claims. Returns null if invalid.
+     * The pre-built parser is reused to avoid repeated object allocation
+     * and to perform cryptographic verification only once per call.
      */
     public Claims validateToken(String token) {
         try {
-            return Jwts.parserBuilder()
-                    .setSigningKey(secretKey)
-                    .build()
+            return jwtParser
                     .parseClaimsJws(token)
                     .getBody();
         } catch (ExpiredJwtException e) {
@@ -73,18 +79,40 @@ public class JwtUtil {
     }
 
     /**
-     * Extract email (subject) from token.
+     * Extract email (subject) from already-validated claims.
+     * Callers should invoke validateToken once and pass the result here
+     * to avoid parsing and verifying the token a second time.
      */
-    public String getEmailFromToken(String token) {
-        Claims claims = validateToken(token);
+    public String getEmailFromClaims(Claims claims) {
         return claims != null ? claims.getSubject() : null;
     }
 
     /**
-     * Extract userId from token.
+     * Extract userId from already-validated claims.
+     * Callers should invoke validateToken once and pass the result here
+     * to avoid parsing and verifying the token a second time.
+     */
+    public Long getUserIdFromClaims(Claims claims) {
+        return claims != null ? claims.get("userId", Long.class) : null;
+    }
+
+    /**
+     * Convenience method: extract email directly from a raw token.
+     * NOTE: this parses the token once; if you also need other fields
+     * prefer calling validateToken() once and using the Claims accessors.
+     */
+    public String getEmailFromToken(String token) {
+        Claims claims = validateToken(token);
+        return getEmailFromClaims(claims);
+    }
+
+    /**
+     * Convenience method: extract userId directly from a raw token.
+     * NOTE: this parses the token once; if you also need other fields
+     * prefer calling validateToken() once and using the Claims accessors.
      */
     public Long getUserIdFromToken(String token) {
         Claims claims = validateToken(token);
-        return claims != null ? claims.get("userId", Long.class) : null;
+        return getUserIdFromClaims(claims);
     }
 }
