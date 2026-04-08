@@ -1,5 +1,7 @@
 package com.resumematcher.entity;
 
+import org.hibernate.annotations.BatchSize;
+
 import javax.persistence.*;
 import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
@@ -37,8 +39,14 @@ public class Candidate {
     private String resumeEmbedding;
 
     /** Parsed structured skills from resume */
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "candidate_skills", joinColumns = @JoinColumn(name = "candidate_id"))
+    // Changed from EAGER to LAZY: avoids loading the full skills collection on
+    // every Candidate load when skills are not actually needed.
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(
+            name = "candidate_skills",
+            joinColumns = @JoinColumn(name = "candidate_id"),
+            indexes = @Index(name = "idx_candidate_skills_candidate_id", columnList = "candidate_id")
+    )
     @Column(name = "skill")
     private List<String> parsedSkills = new ArrayList<>();
 
@@ -54,6 +62,10 @@ public class Candidate {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    // @BatchSize prevents N+1 queries when loading matchResults for multiple
+    // Candidate instances: Hibernate batches the secondary SELECTs instead of
+    // issuing one per Candidate.
+    @BatchSize(size = 25)
     @OneToMany(mappedBy = "candidate", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<MatchResult> matchResults = new ArrayList<>();
 

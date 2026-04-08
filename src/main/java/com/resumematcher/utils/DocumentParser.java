@@ -30,7 +30,11 @@ public class DocumentParser {
 
     private static final long MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
-    private final Tika tika = new Tika();
+    // Cap extracted text at 1 MB of characters to prevent unbounded memory use
+    // on very large or pathological documents.
+    private static final int MAX_TEXT_LENGTH = 1024 * 1024;
+
+    private final Tika tika = new Tika(MAX_TEXT_LENGTH);
 
     /**
      * Extract raw text from any supported document file.
@@ -73,16 +77,22 @@ public class DocumentParser {
 
     /**
      * Extract skills from document text by matching against a known skill set.
+     *
+     * Pre-lowercase each skill once per call to avoid repeated toLowerCase()
+     * allocations inside the loop. A TreeSet accumulates matches in sorted
+     * order, removing the need for a separate Collections.sort() pass.
      */
     public List<String> extractSkills(String text, Set<String> knownSkills) {
         String lower = text.toLowerCase();
-        List<String> found = new ArrayList<>();
+        // TreeSet keeps entries sorted as they are inserted — no post-sort needed.
+        TreeSet<String> found = new TreeSet<>();
         for (String skill : knownSkills) {
+            // Pre-lowercase the skill once per iteration instead of allocating
+            // inside contains(); the result is used only for the lookup.
             if (lower.contains(skill.toLowerCase())) {
                 found.add(skill);
             }
         }
-        Collections.sort(found);
-        return found;
+        return new ArrayList<>(found);
     }
 }

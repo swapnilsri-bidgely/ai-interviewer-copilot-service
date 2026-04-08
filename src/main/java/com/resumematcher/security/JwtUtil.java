@@ -25,17 +25,24 @@ public class JwtUtil {
 
     private SecretKey secretKey;
 
+    // Built once, thread-safe, reused for every validation call.
+    private JwtParser jwtParser;
+
     @PostConstruct
     public void init() {
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        this.jwtParser = Jwts.parserBuilder()
+                .setSigningKey(secretKey)
+                .build();
     }
 
     /**
      * Generate JWT token for an authenticated HR user.
      */
     public String generateToken(Long userId, String email, String fullName, String role) {
-        Date now = new Date();
-        Date expiry = new Date(now.getTime() + expirationMs);
+        long nowMillis = System.currentTimeMillis();
+        Date now = new Date(nowMillis);
+        Date expiry = new Date(nowMillis + expirationMs);
 
         return Jwts.builder()
                 .setSubject(email)
@@ -50,12 +57,11 @@ public class JwtUtil {
 
     /**
      * Validate token and return claims. Returns null if invalid.
+     * Uses the pre-built, reusable JwtParser.
      */
     public Claims validateToken(String token) {
         try {
-            return Jwts.parserBuilder()
-                    .setSigningKey(secretKey)
-                    .build()
+            return jwtParser
                     .parseClaimsJws(token)
                     .getBody();
         } catch (ExpiredJwtException e) {
@@ -74,6 +80,7 @@ public class JwtUtil {
 
     /**
      * Extract email (subject) from token.
+     * Parses the token once and reads the subject.
      */
     public String getEmailFromToken(String token) {
         Claims claims = validateToken(token);
@@ -82,6 +89,7 @@ public class JwtUtil {
 
     /**
      * Extract userId from token.
+     * Parses the token once and reads the userId claim.
      */
     public Long getUserIdFromToken(String token) {
         Claims claims = validateToken(token);

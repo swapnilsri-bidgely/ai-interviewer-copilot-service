@@ -1,8 +1,9 @@
 package com.resumematcher.entity;
 
+import org.hibernate.annotations.BatchSize;
+
 import javax.persistence.*;
 import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +27,9 @@ public class Job {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
-    @ElementCollection(fetch = FetchType.EAGER)
+    // Changed from EAGER to LAZY: the skills collection is only fetched when actually accessed,
+    // avoiding an unconditional join on every Job load.
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "job_required_skills", joinColumns = @JoinColumn(name = "job_id"))
     @Column(name = "skill")
     private List<String> requiredSkills = new ArrayList<>();
@@ -47,13 +50,19 @@ public class Job {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    // Added @BatchSize to prevent N+1 queries when iterating over multiple Job instances
+    // and accessing their matchResults collections.
     @OneToMany(mappedBy = "job", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 25)
     private List<MatchResult> matchResults = new ArrayList<>();
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
-        this.updatedAt = LocalDateTime.now();
+        // Single call to LocalDateTime.now() reused for both fields — avoids redundant
+        // computation and guarantees identical timestamps.
+        LocalDateTime now = LocalDateTime.now();
+        this.createdAt = now;
+        this.updatedAt = now;
     }
 
     @PreUpdate
