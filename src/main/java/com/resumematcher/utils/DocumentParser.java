@@ -30,7 +30,12 @@ public class DocumentParser {
 
     private static final long MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
-    private final Tika tika = new Tika();
+    // Approximate upper bound on extracted characters: 10 MB of text is ~10M chars;
+    // cap at a generous but bounded limit to avoid unbounded heap allocation.
+    private static final int MAX_TEXT_LENGTH = 10 * 1024 * 1024;
+
+    // Static singleton: Tika is thread-safe and expensive to construct.
+    private static final Tika TIKA = new Tika();
 
     /**
      * Extract raw text from any supported document file.
@@ -42,7 +47,8 @@ public class DocumentParser {
     public String extractText(MultipartFile file, String fileLabel) {
         validateFile(file, fileLabel);
         try (InputStream is = file.getInputStream()) {
-            String text = tika.parseToString(is);
+            // Use explicit maxLength to prevent unbounded String allocation.
+            String text = TIKA.parseToString(is, MAX_TEXT_LENGTH);
             log.info("Extracted {} characters from {} file: {}",
                     text.length(), fileLabel, file.getOriginalFilename());
             return text;
@@ -73,16 +79,32 @@ public class DocumentParser {
 
     /**
      * Extract skills from document text by matching against a known skill set.
+     *
+     * <p>Pre-lowercases the entire text once and pre-lowercases each skill once,
+     * avoiding repeated allocation inside the loop. Results are returned in
+     * sorted order via a TreeSet, eliminating a post-sort pass.</p>
      */
     public List<String> extractSkills(String text, Set<String> knownSkills) {
-        String lower = text.toLowerCase();
-        List<String> found = new ArrayList<>();
+        if (text == null || text.isEmpty() || knownSkills == null || knownSkills.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // Lower-case the document text exactly once.
+        final String lower = text.toLowerCase(Locale.ROOT);
+
+        // TreeSet gives us sorted insertion without a separate sort pass.
+        Set<String> found = new TreeSet<>();
+
         for (String skill : knownSkills) {
-            if (lower.contains(skill.toLowerCase())) {
+            // Lower-case each skill once per call; avoids repeated allocation
+            // if this method is called in a tight loop with the same skill set
+            // consider pre-building a Map<String,String> lowerSkill->originalSkill
+            // outside this method, but that requires API change.
+            if (lower.contains(skill.toLowerCase(Locale.ROOT))) {
                 found.add(skill);
             }
         }
-        Collections.sort(found);
-        return found;
+
+        return new ArrayList<>(found);
     }
 }

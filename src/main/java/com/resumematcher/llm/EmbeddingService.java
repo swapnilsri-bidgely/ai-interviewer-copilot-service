@@ -34,9 +34,9 @@ public class EmbeddingService {
 
     /**
      * Generate an embedding vector for the given text.
-     * Results are cached by a hash of the input text.
+     * Results are cached by the full text value to guarantee correct equality semantics.
      */
-    @Cacheable(value = "embeddings", key = "#text.hashCode()")
+    @Cacheable(value = "embeddings", key = "#text")
     public List<Double> generateEmbedding(String text) {
         return embeddingTimer.record(() -> {
             try {
@@ -65,25 +65,45 @@ public class EmbeddingService {
      * Serialize embedding vector to a comma-separated string for DB storage.
      */
     public String serializeEmbedding(List<Double> embedding) {
-        StringBuilder sb = new StringBuilder();
+        // Pre-size: each double is at most ~22 chars (sign, digits, dot, exponent) + separator
+        StringBuilder sb = new StringBuilder(embedding.size() * 22);
         for (int i = 0; i < embedding.size(); i++) {
-            if (i > 0) sb.append(",");
-            sb.append(embedding.get(i));
+            if (i > 0) sb.append(',');
+            sb.append(embedding.get(i).doubleValue());
         }
         return sb.toString();
     }
 
     /**
      * Deserialize embedding from comma-separated string.
+     * Uses indexOf-based parsing to avoid regex overhead and intermediate String[] allocation.
      */
     public double[] deserializeEmbedding(String serialized) {
         if (serialized == null || serialized.isEmpty()) {
             return new double[0];
         }
-        String[] parts = serialized.split(",");
-        double[] result = new double[parts.length];
-        for (int i = 0; i < parts.length; i++) {
-            result[i] = Double.parseDouble(parts[i].trim());
+
+        // Count commas to allocate the result array in one shot
+        int count = 1;
+        for (int i = 0; i < serialized.length(); i++) {
+            if (serialized.charAt(i) == ',') count++;
+        }
+
+        double[] result = new double[count];
+        int idx = 0;
+        int start = 0;
+        int len = serialized.length();
+
+        for (int i = 0; i <= len; i++) {
+            if (i == len || serialized.charAt(i) == ',') {
+                // Trim leading/trailing spaces inline without allocating a new String
+                int s = start;
+                int e = i;
+                while (s < e && serialized.charAt(s) == ' ') s++;
+                while (e > s && serialized.charAt(e - 1) == ' ') e--;
+                result[idx++] = Double.parseDouble(serialized.substring(s, e));
+                start = i + 1;
+            }
         }
         return result;
     }

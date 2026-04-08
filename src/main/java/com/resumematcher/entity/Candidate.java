@@ -6,6 +6,7 @@ import javax.validation.constraints.NotBlank;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "candidates")
@@ -26,19 +27,26 @@ public class Candidate {
     @Column
     private String phone;
 
+    // LAZY: avoid loading potentially large resume text on every entity fetch
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "resume_text", columnDefinition = "TEXT")
     private String resumeText;
 
     @Column(name = "resume_file_name")
     private String resumeFileName;
 
-    /** Serialized embedding vector */
+    /** Serialized embedding vector — LAZY to avoid loading large vectors unnecessarily */
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "resume_embedding", columnDefinition = "TEXT")
     private String resumeEmbedding;
 
-    /** Parsed structured skills from resume */
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "candidate_skills", joinColumns = @JoinColumn(name = "candidate_id"))
+    /** Parsed structured skills from resume — LAZY to avoid extra query on every Candidate load */
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(
+        name = "candidate_skills",
+        joinColumns = @JoinColumn(name = "candidate_id"),
+        indexes = @Index(name = "idx_candidate_skills_candidate_id", columnList = "candidate_id")
+    )
     @Column(name = "skill")
     private List<String> parsedSkills = new ArrayList<>();
 
@@ -54,7 +62,10 @@ public class Candidate {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    // BatchSize avoids N+1: when matchResults are accessed for multiple candidates,
+    // Hibernate will load them in batches of 25 rather than one SELECT per candidate.
     @OneToMany(mappedBy = "candidate", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 25)
     private List<MatchResult> matchResults = new ArrayList<>();
 
     @PrePersist

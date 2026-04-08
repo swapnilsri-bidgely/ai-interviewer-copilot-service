@@ -1,5 +1,7 @@
 package com.resumematcher.entity;
 
+import org.hibernate.annotations.BatchSize;
+
 import javax.persistence.*;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -26,14 +28,19 @@ public class MatchResult {
     @Column(name = "match_score")
     private Integer matchScore;
 
-    @ElementCollection(fetch = FetchType.EAGER)
+    // Changed from EAGER to LAZY: avoids loading skill collections on every
+    // MatchResult load. @BatchSize reduces N+1 queries to batched IN-clause
+    // selects when collections are accessed across multiple instances.
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "match_matching_skills", joinColumns = @JoinColumn(name = "match_id"))
     @Column(name = "skill")
+    @BatchSize(size = 50)
     private Set<String> matchingSkills = new HashSet<>();
 
-    @ElementCollection(fetch = FetchType.EAGER)
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "match_missing_skills", joinColumns = @JoinColumn(name = "match_id"))
     @Column(name = "skill")
+    @BatchSize(size = 50)
     private Set<String> missingSkills = new HashSet<>();
 
     @Column(name = "experience_match")
