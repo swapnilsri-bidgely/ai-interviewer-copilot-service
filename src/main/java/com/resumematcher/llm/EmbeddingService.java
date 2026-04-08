@@ -19,6 +19,9 @@ public class EmbeddingService {
 
     private static final Logger log = LoggerFactory.getLogger(EmbeddingService.class);
 
+    // Approx chars-per-double in serialized form (sign + up to 17 significant digits + dot + comma)
+    private static final int CHARS_PER_DOUBLE = 22;
+
     private final OpenAiService openAiService;
     private final Timer embeddingTimer;
 
@@ -34,9 +37,9 @@ public class EmbeddingService {
 
     /**
      * Generate an embedding vector for the given text.
-     * Results are cached by a hash of the input text.
+     * Results are cached by the full text value to avoid hash-collision false hits.
      */
-    @Cacheable(value = "embeddings", key = "#text.hashCode()")
+    @Cacheable(value = "embeddings", key = "#text")
     public List<Double> generateEmbedding(String text) {
         return embeddingTimer.record(() -> {
             try {
@@ -63,27 +66,44 @@ public class EmbeddingService {
 
     /**
      * Serialize embedding vector to a comma-separated string for DB storage.
+     * Pre-sizes the StringBuilder to avoid internal array reallocations.
      */
     public String serializeEmbedding(List<Double> embedding) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < embedding.size(); i++) {
-            if (i > 0) sb.append(",");
-            sb.append(embedding.get(i));
+        int size = embedding.size();
+        StringBuilder sb = new StringBuilder(size * CHARS_PER_DOUBLE);
+        for (int i = 0; i < size; i++) {
+            if (i > 0) sb.append(',');
+            sb.append(embedding.get(i).doubleValue());
         }
         return sb.toString();
     }
 
     /**
      * Deserialize embedding from comma-separated string.
+     * Uses an indexOf-based parser to avoid regex overhead and redundant String allocations
+     * from split() + trim().
      */
     public double[] deserializeEmbedding(String serialized) {
         if (serialized == null || serialized.isEmpty()) {
             return new double[0];
         }
-        String[] parts = serialized.split(",");
-        double[] result = new double[parts.length];
-        for (int i = 0; i < parts.length; i++) {
-            result[i] = Double.parseDouble(parts[i].trim());
+
+        // Count commas to pre-size the result array (one pass, no allocation).
+        int count = 1;
+        for (int i = 0, len = serialized.length(); i < len; i++) {
+            if (serialized.charAt(i) == ',') count++;
+        }
+
+        double[] result = new double[count];
+        int idx = 0;
+        int start = 0;
+        int len = serialized.length();
+        for (int i = 0; i <= len; i++) {
+            if (i == len || serialized.charAt(i) == ',') {
+                // The serializer never emits spaces, so trim() is unnecessary.
+                result[idx++] = Double.parseDouble(serialized.substring(start, i));
+                start = i + 1;
+            }
         }
         return result;
     }

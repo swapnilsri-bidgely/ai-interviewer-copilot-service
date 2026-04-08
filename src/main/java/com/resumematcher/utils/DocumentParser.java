@@ -73,16 +73,30 @@ public class DocumentParser {
 
     /**
      * Extract skills from document text by matching against a known skill set.
+     *
+     * Optimisations vs original:
+     * - knownSkills are lowercased once up front, avoiding repeated toLowerCase() per skill.
+     * - Results are accumulated in a TreeSet so they are kept sorted during insertion,
+     *   eliminating the separate Collections.sort() pass over the final list.
      */
     public List<String> extractSkills(String text, Set<String> knownSkills) {
         String lower = text.toLowerCase();
-        List<String> found = new ArrayList<>();
+
+        // Pre-compute lowercased skill -> original skill mapping once per call.
+        // This avoids calling skill.toLowerCase() inside the search loop.
+        Map<String, String> lowerToOriginal = new HashMap<>(knownSkills.size() * 2);
         for (String skill : knownSkills) {
-            if (lower.contains(skill.toLowerCase())) {
-                found.add(skill);
+            lowerToOriginal.put(skill.toLowerCase(), skill);
+        }
+
+        // TreeSet keeps results sorted during insertion; no post-sort needed.
+        TreeSet<String> found = new TreeSet<>();
+        for (Map.Entry<String, String> entry : lowerToOriginal.entrySet()) {
+            if (lower.contains(entry.getKey())) {
+                found.add(entry.getValue());
             }
         }
-        Collections.sort(found);
-        return found;
+
+        return new ArrayList<>(found);
     }
 }

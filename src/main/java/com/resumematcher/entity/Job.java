@@ -5,7 +5,9 @@ import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "jobs")
@@ -26,7 +28,8 @@ public class Job {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
-    @ElementCollection(fetch = FetchType.EAGER)
+    // Changed to LAZY: avoids an extra query on every Job load when skills are not needed.
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "job_required_skills", joinColumns = @JoinColumn(name = "job_id"))
     @Column(name = "skill")
     private List<String> requiredSkills = new ArrayList<>();
@@ -37,7 +40,11 @@ public class Job {
     @Column
     private String location;
 
-    /** pgvector embedding stored as double array; native query handles vector ops */
+    /**
+     * pgvector embedding stored as TEXT; native query handles vector ops.
+     * Marked LAZY so the large TOAST column is not decompressed on every entity load.
+     */
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "description_embedding", columnDefinition = "TEXT")
     private String descriptionEmbedding;
 
@@ -47,13 +54,16 @@ public class Job {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    // Changed to Set to prevent duplicate rows when Hibernate joins related tables.
     @OneToMany(mappedBy = "job", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<MatchResult> matchResults = new ArrayList<>();
+    private Set<MatchResult> matchResults = new HashSet<>();
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
-        this.updatedAt = LocalDateTime.now();
+        // Single clock call to avoid redundant system-time lookup and timestamp skew.
+        LocalDateTime now = LocalDateTime.now();
+        this.createdAt = now;
+        this.updatedAt = now;
     }
 
     @PreUpdate
@@ -93,6 +103,6 @@ public class Job {
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 
-    public List<MatchResult> getMatchResults() { return matchResults; }
-    public void setMatchResults(List<MatchResult> matchResults) { this.matchResults = matchResults; }
+    public Set<MatchResult> getMatchResults() { return matchResults; }
+    public void setMatchResults(Set<MatchResult> matchResults) { this.matchResults = matchResults; }
 }

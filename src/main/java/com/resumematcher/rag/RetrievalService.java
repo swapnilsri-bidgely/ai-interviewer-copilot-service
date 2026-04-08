@@ -33,26 +33,30 @@ public class RetrievalService {
      * Structures the JD into clearly labeled sections.
      */
     public String buildJobContext(Job job) {
-        StringBuilder context = new StringBuilder();
+        // Pre-size to a reasonable estimate to minimise internal reallocations.
+        int estimatedSize = 512
+                + (job.getDescription() != null ? job.getDescription().length() : 0)
+                + (job.getRequiredSkills() != null ? job.getRequiredSkills().size() * 32 : 0);
+        StringBuilder context = new StringBuilder(estimatedSize);
 
-        context.append("Job Title: ").append(job.getTitle()).append("\n");
+        context.append("Job Title: ").append(job.getTitle()).append('\n');
 
         if (job.getDepartment() != null) {
-            context.append("Department: ").append(job.getDepartment()).append("\n");
+            context.append("Department: ").append(job.getDepartment()).append('\n');
         }
         if (job.getLocation() != null) {
-            context.append("Location: ").append(job.getLocation()).append("\n");
+            context.append("Location: ").append(job.getLocation()).append('\n');
         }
         if (job.getExperienceRequired() != null) {
-            context.append("Experience Required: ").append(job.getExperienceRequired()).append("\n");
+            context.append("Experience Required: ").append(job.getExperienceRequired()).append('\n');
         }
 
-        context.append("\nFull Description:\n").append(job.getDescription()).append("\n");
+        context.append("\nFull Description:\n").append(job.getDescription()).append('\n');
 
         if (job.getRequiredSkills() != null && !job.getRequiredSkills().isEmpty()) {
             context.append("\nRequired Skills:\n");
             for (String skill : job.getRequiredSkills()) {
-                context.append("- ").append(skill).append("\n");
+                context.append("- ").append(skill).append('\n');
             }
         }
 
@@ -68,19 +72,53 @@ public class RetrievalService {
         List<String> chunks = new ArrayList<>();
         if (text == null || text.isEmpty()) return chunks;
 
-        String[] paragraphs = text.split("\\n\\n+");
-        StringBuilder current = new StringBuilder();
+        // Walk the text with index arithmetic to avoid allocating a full String[]
+        // for all paragraphs at once.
+        final int len = text.length();
+        // Reusable buffer; pre-sized to chunkSize to avoid internal reallocations.
+        StringBuilder current = new StringBuilder(chunkSize + 128);
+        int start = 0;
 
-        for (String paragraph : paragraphs) {
+        while (start < len) {
+            // Find the end of the current paragraph (one or more blank lines).
+            int end = start;
+            while (end < len) {
+                if (text.charAt(end) == '\n' && end + 1 < len && text.charAt(end + 1) == '\n') {
+                    // Skip all consecutive newlines.
+                    int paraEnd = end;
+                    while (paraEnd < len && text.charAt(paraEnd) == '\n') {
+                        paraEnd++;
+                    }
+                    end = paraEnd;
+                    break;
+                }
+                end++;
+            }
+
+            String paragraph = text.substring(start, end);
+            start = end;
+
             if (current.length() + paragraph.length() > chunkSize && current.length() > 0) {
-                chunks.add(current.toString().trim());
-                current = new StringBuilder();
+                // Trim trailing whitespace manually to avoid a temporary String.
+                int trimEnd = current.length();
+                while (trimEnd > 0 && current.charAt(trimEnd - 1) <= ' ') {
+                    trimEnd--;
+                }
+                chunks.add(current.substring(0, trimEnd));
+                // Reuse the buffer instead of creating a new StringBuilder.
+                current.setLength(0);
             }
             current.append(paragraph).append("\n\n");
         }
 
         if (current.length() > 0) {
-            chunks.add(current.toString().trim());
+            int trimEnd = current.length();
+            while (trimEnd > 0 && current.charAt(trimEnd - 1) <= ' ') {
+                trimEnd--;
+            }
+            if (trimEnd > 0) {
+                chunks.add(current.substring(0, trimEnd));
+            }
         }
 
         return chunks;

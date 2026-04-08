@@ -1,6 +1,7 @@
 package com.resumematcher.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.jsonwebtoken.Claims;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,8 +12,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
+import java.io.PrintWriter;
 
 /**
  * Interceptor that checks for @LoginRequired annotation on controllers/methods
@@ -24,6 +24,8 @@ public class JwtInterceptor implements HandlerInterceptor {
     private static final Logger log = LoggerFactory.getLogger(JwtInterceptor.class);
     private static final String AUTH_HEADER = "Authorization";
     private static final String BEARER_PREFIX = "Bearer ";
+    // Pre-compute once to avoid repeated String.length() calls in the hot path
+    private static final int BEARER_PREFIX_LENGTH = BEARER_PREFIX.length();
 
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
@@ -62,7 +64,12 @@ public class JwtInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        String token = authHeader.substring(BEARER_PREFIX.length()).trim();
+        // Avoid trim() allocation when not needed: check length first, then strip lazily
+        String token = authHeader.substring(BEARER_PREFIX_LENGTH);
+        // Only trim (potentially allocating) if there actually is surrounding whitespace
+        if (!token.isEmpty() && (token.charAt(0) == ' ' || token.charAt(token.length() - 1) == ' ')) {
+            token = token.trim();
+        }
 
         if (token.isEmpty()) {
             sendError(response, HttpServletResponse.SC_UNAUTHORIZED, "JWT token is empty");
@@ -89,16 +96,23 @@ public class JwtInterceptor implements HandlerInterceptor {
         return true;
     }
 
+    /**
+     * Writes a JSON error body without allocating a HashMap on every call.
+     * Uses Jackson's ObjectNode (pooled internally by ObjectMapper) instead.
+     */
     private void sendError(HttpServletResponse response, int status, String message) throws IOException {
         response.setStatus(status);
         response.setContentType("application/json");
 
-        Map<String, Object> error = new HashMap<>();
+        // ObjectNode avoids HashMap allocation; createObjectNode() reuses the mapper's node factory
+        ObjectNode error = objectMapper.createObjectNode();
         error.put("status", status);
         error.put("error", "Unauthorized");
         error.put("message", message);
         error.put("timestamp", System.currentTimeMillis());
 
-        response.getWriter().write(objectMapper.writeValueAsString(error));
+        PrintWriter writer = response.getWriter();
+        objectMapper.writeValue(writer, error);
+        writer.flush();
     }
 }

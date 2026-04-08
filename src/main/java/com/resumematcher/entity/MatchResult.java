@@ -1,14 +1,23 @@
 package com.resumematcher.entity;
 
+import org.hibernate.annotations.BatchSize;
+
 import javax.persistence.*;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
 @Entity
-@Table(name = "match_results", uniqueConstraints = {
-        @UniqueConstraint(columnNames = {"job_id", "candidate_id"})
-})
+@Table(
+        name = "match_results",
+        uniqueConstraints = {
+                @UniqueConstraint(columnNames = {"job_id", "candidate_id"})
+        },
+        indexes = {
+                @Index(name = "idx_match_results_job_id",       columnList = "job_id"),
+                @Index(name = "idx_match_results_candidate_id", columnList = "candidate_id")
+        }
+)
 public class MatchResult {
 
     @Id
@@ -26,14 +35,19 @@ public class MatchResult {
     @Column(name = "match_score")
     private Integer matchScore;
 
-    @ElementCollection(fetch = FetchType.EAGER)
+    // Changed from EAGER to LAZY to avoid automatic N+1 selects on every
+    // MatchResult load; @BatchSize reduces round-trips when the collection
+    // IS accessed across multiple parent entities.
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "match_matching_skills", joinColumns = @JoinColumn(name = "match_id"))
     @Column(name = "skill")
+    @BatchSize(size = 25)
     private Set<String> matchingSkills = new HashSet<>();
 
-    @ElementCollection(fetch = FetchType.EAGER)
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "match_missing_skills", joinColumns = @JoinColumn(name = "match_id"))
     @Column(name = "skill")
+    @BatchSize(size = 25)
     private Set<String> missingSkills = new HashSet<>();
 
     @Column(name = "experience_match")
