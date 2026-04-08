@@ -1,6 +1,7 @@
 package com.resumematcher.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.jsonwebtoken.Claims;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,8 +12,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Interceptor that checks for @LoginRequired annotation on controllers/methods
@@ -27,6 +27,14 @@ public class JwtInterceptor implements HandlerInterceptor {
 
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
+
+    /**
+     * Cache of per-HandlerMethod login-required flag to avoid repeated reflection
+     * on every request. HandlerMethod instances are Spring singletons, so the
+     * boolean result is stable for the lifetime of the application.
+     */
+    private final ConcurrentHashMap<HandlerMethod, Boolean> loginRequiredCache =
+            new ConcurrentHashMap<>();
 
     public JwtInterceptor(JwtUtil jwtUtil, ObjectMapper objectMapper) {
         this.jwtUtil = jwtUtil;
@@ -44,9 +52,10 @@ public class JwtInterceptor implements HandlerInterceptor {
 
         HandlerMethod handlerMethod = (HandlerMethod) handler;
 
-        // Check if @LoginRequired is present on the method or the class
-        boolean loginRequired = handlerMethod.hasMethodAnnotation(LoginRequired.class)
-                || handlerMethod.getBeanType().isAnnotationPresent(LoginRequired.class);
+        // Cache the annotation-presence result to avoid repeated reflection per request
+        boolean loginRequired = loginRequiredCache.computeIfAbsent(handlerMethod,
+                hm -> hm.hasMethodAnnotation(LoginRequired.class)
+                        || hm.getBeanType().isAnnotationPresent(LoginRequired.class));
 
         if (!loginRequired) {
             return true; // No auth needed for this endpoint
@@ -89,16 +98,21 @@ public class JwtInterceptor implements HandlerInterceptor {
         return true;
     }
 
+    /**
+     * Writes a JSON error response. Uses an ObjectNode (reused schema, minimal
+     * allocation) instead of a new HashMap on every call.
+     */
     private void sendError(HttpServletResponse response, int status, String message) throws IOException {
         response.setStatus(status);
         response.setContentType("application/json");
 
-        Map<String, Object> error = new HashMap<>();
+        // ObjectNode avoids HashMap + entry-set allocation; only timestamp varies per call
+        ObjectNode error = objectMapper.createObjectNode();
         error.put("status", status);
         error.put("error", "Unauthorized");
         error.put("message", message);
         error.put("timestamp", System.currentTimeMillis());
 
-        response.getWriter().write(objectMapper.writeValueAsString(error));
+        objectMapper.writeValue(response.getWriter(), error);
     }
 }

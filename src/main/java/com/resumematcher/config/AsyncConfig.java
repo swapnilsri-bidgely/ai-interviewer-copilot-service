@@ -8,7 +8,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.AsyncConfigurer;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
-import java.lang.reflect.Method;
 import java.util.concurrent.Executor;
 
 @Configuration
@@ -16,31 +15,37 @@ public class AsyncConfig implements AsyncConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(AsyncConfig.class);
 
+    // Single shared instance so that both the @Bean method and getAsyncExecutor()
+    // return the same managed executor — avoids creating a leaked second thread pool.
+    private ThreadPoolTaskExecutor matchingExecutor;
+
     @Bean(name = "matchingTaskExecutor")
     public Executor matchingTaskExecutor() {
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(4);
-        executor.setMaxPoolSize(8);
-        executor.setQueueCapacity(50);
-        executor.setThreadNamePrefix("matching-");
-        executor.setRejectedExecutionHandler((r, e) ->
+        matchingExecutor = new ThreadPoolTaskExecutor();
+        matchingExecutor.setCorePoolSize(4);
+        matchingExecutor.setMaxPoolSize(8);
+        matchingExecutor.setQueueCapacity(50);
+        matchingExecutor.setKeepAliveSeconds(60);
+        matchingExecutor.setThreadNamePrefix("matching-");
+        matchingExecutor.setRejectedExecutionHandler((r, e) ->
                 log.error("Matching task rejected — queue full. Consider scaling."));
-        executor.initialize();
-        return executor;
+        matchingExecutor.initialize();
+        return matchingExecutor;
     }
 
     @Override
     public Executor getAsyncExecutor() {
-        return matchingTaskExecutor();
+        // Reuse the already-initialised bean instead of creating a new executor.
+        if (matchingExecutor == null) {
+            matchingTaskExecutor();
+        }
+        return matchingExecutor;
     }
 
     @Override
     public AsyncUncaughtExceptionHandler getAsyncUncaughtExceptionHandler() {
-        return new AsyncUncaughtExceptionHandler() {
-            @Override
-            public void handleUncaughtException(Throwable ex, Method method, Object... params) {
+        // Lambda replaces anonymous inner class to reduce unnecessary object allocation.
+        return (ex, method, params) ->
                 log.error("Async exception in {}: {}", method.getName(), ex.getMessage(), ex);
-            }
-        };
     }
 }

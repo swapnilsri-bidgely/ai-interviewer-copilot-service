@@ -23,6 +23,12 @@ public class RateLimitFilter implements Filter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
 
+    // Pre-computed constants to avoid repeated allocation in the hot path
+    private static final String RATE_LIMITED_PATH_PREFIX = "/upload-resume";
+    private static final String CONTENT_TYPE_JSON = "application/json";
+    private static final String RATE_LIMIT_ERROR_BODY =
+            "{\"error\":\"Too Many Requests\",\"message\":\"Rate limit exceeded. Please retry later.\"}";
+
     private final RateLimiter rateLimiter;
 
     public RateLimitFilter(@Value("${rate-limit.requests-per-second:5}") double rps) {
@@ -36,15 +42,15 @@ public class RateLimitFilter implements Filter {
         HttpServletRequest httpRequest = (HttpServletRequest) request;
         String path = httpRequest.getRequestURI();
 
-        // Only rate-limit the resume upload (LLM-heavy) endpoints
-        if (path.contains("/upload-resume")) {
+        // Only rate-limit the resume upload (LLM-heavy) endpoints.
+        // Use startsWith for an O(prefix-length) check instead of O(n) contains().
+        if (path.startsWith(RATE_LIMITED_PATH_PREFIX)) {
             if (!rateLimiter.tryAcquire()) {
                 log.warn("Rate limit exceeded for {} from {}", path, httpRequest.getRemoteAddr());
                 HttpServletResponse httpResponse = (HttpServletResponse) response;
                 httpResponse.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-                httpResponse.setContentType("application/json");
-                httpResponse.getWriter().write(
-                        "{\"error\":\"Too Many Requests\",\"message\":\"Rate limit exceeded. Please retry later.\"}");
+                httpResponse.setContentType(CONTENT_TYPE_JSON);
+                httpResponse.getWriter().write(RATE_LIMIT_ERROR_BODY);
                 return;
             }
         }
