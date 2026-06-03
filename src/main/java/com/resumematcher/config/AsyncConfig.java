@@ -8,7 +8,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.AsyncConfigurer;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
-import java.lang.reflect.Method;
 import java.util.concurrent.Executor;
 
 @Configuration
@@ -16,12 +15,18 @@ public class AsyncConfig implements AsyncConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(AsyncConfig.class);
 
-    @Bean(name = "matchingTaskExecutor")
-    public Executor matchingTaskExecutor() {
+    // Cached so that getAsyncExecutor() always returns the same instance
+    // regardless of whether CGLIB proxying is active.
+    private final ThreadPoolTaskExecutor matchingExecutor = buildMatchingExecutor();
+
+    private static ThreadPoolTaskExecutor buildMatchingExecutor() {
+        int cpus = Runtime.getRuntime().availableProcessors();
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(4);
-        executor.setMaxPoolSize(8);
+        executor.setCorePoolSize(cpus);
+        executor.setMaxPoolSize(cpus * 2);
         executor.setQueueCapacity(50);
+        executor.setKeepAliveSeconds(60);
+        executor.setAllowCoreThreadTimeOut(true);
         executor.setThreadNamePrefix("matching-");
         executor.setRejectedExecutionHandler((r, e) ->
                 log.error("Matching task rejected — queue full. Consider scaling."));
@@ -29,18 +34,19 @@ public class AsyncConfig implements AsyncConfigurer {
         return executor;
     }
 
+    @Bean(name = "matchingTaskExecutor")
+    public Executor matchingTaskExecutor() {
+        return matchingExecutor;
+    }
+
     @Override
     public Executor getAsyncExecutor() {
-        return matchingTaskExecutor();
+        return matchingExecutor;
     }
 
     @Override
     public AsyncUncaughtExceptionHandler getAsyncUncaughtExceptionHandler() {
-        return new AsyncUncaughtExceptionHandler() {
-            @Override
-            public void handleUncaughtException(Throwable ex, Method method, Object... params) {
+        return (ex, method, params) ->
                 log.error("Async exception in {}: {}", method.getName(), ex.getMessage(), ex);
-            }
-        };
     }
 }

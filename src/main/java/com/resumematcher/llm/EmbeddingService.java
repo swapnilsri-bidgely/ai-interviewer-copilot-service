@@ -34,9 +34,9 @@ public class EmbeddingService {
 
     /**
      * Generate an embedding vector for the given text.
-     * Results are cached by a hash of the input text.
+     * Results are cached keyed on the full text to avoid hash-collision cache misses.
      */
-    @Cacheable(value = "embeddings", key = "#text.hashCode()")
+    @Cacheable(value = "embeddings", key = "#text")
     public List<Double> generateEmbedding(String text) {
         return embeddingTimer.record(() -> {
             try {
@@ -65,10 +65,11 @@ public class EmbeddingService {
      * Serialize embedding vector to a comma-separated string for DB storage.
      */
     public String serializeEmbedding(List<Double> embedding) {
-        StringBuilder sb = new StringBuilder();
+        // Pre-size: each double value is at most ~20 chars + 1 comma separator
+        StringBuilder sb = new StringBuilder(embedding.size() * 22);
         for (int i = 0; i < embedding.size(); i++) {
-            if (i > 0) sb.append(",");
-            sb.append(embedding.get(i));
+            if (i > 0) sb.append(',');
+            sb.append(embedding.get(i).doubleValue());
         }
         return sb.toString();
     }
@@ -83,7 +84,7 @@ public class EmbeddingService {
         String[] parts = serialized.split(",");
         double[] result = new double[parts.length];
         for (int i = 0; i < parts.length; i++) {
-            result[i] = Double.parseDouble(parts[i].trim());
+            result[i] = Double.parseDouble(parts[i]); // trim() removed: serializer never adds whitespace
         }
         return result;
     }
